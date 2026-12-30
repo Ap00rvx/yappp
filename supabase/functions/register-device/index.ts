@@ -65,7 +65,7 @@ Deno.serve(async (req) => {
       push_token: token,
       platform: body.platform ?? 'android',
       device_name: body.device_name ?? null,
-      last_seen_at: new Date().toISOString(),
+      last_active_at: new Date().toISOString(),
     },
     { onConflict: 'push_token' },
   );

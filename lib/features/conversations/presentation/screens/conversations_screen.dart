@@ -106,7 +106,7 @@ class _ConversationsScreenState extends State<ConversationsScreen> {
               Container(
                 padding: const EdgeInsets.all(4),
                 decoration: BoxDecoration(
-                  color: Colors.white.withValues(alpha: 0.9),
+                  color: Colors.white.withValues(alpha: 0.07),
                   borderRadius: AppRadii.borderPill,
                   border: Border.all(color: AppColors.borderSubtle),
                 ),
@@ -120,20 +120,28 @@ class _ConversationsScreenState extends State<ConversationsScreen> {
                         child: GestureDetector(
                           onTap: () => setState(() => _tab = entry.$1),
                           child: AnimatedContainer(
-                            duration: const Duration(milliseconds: 160),
+                            duration: const Duration(milliseconds: 200),
+                            curve: Curves.easeOutCubic,
                             padding: const EdgeInsets.symmetric(vertical: 9),
                             decoration: BoxDecoration(
                               color: _tab == entry.$1
-                                  ? AppColors.primarySoft
+                                  ? AppColors.primary.withValues(alpha: 0.24)
                                   : Colors.transparent,
                               borderRadius: AppRadii.borderPill,
+                              border: _tab == entry.$1
+                                  ? Border.all(
+                                      color: AppColors.primary.withValues(
+                                        alpha: 0.55,
+                                      ),
+                                    )
+                                  : null,
                             ),
                             alignment: Alignment.center,
                             child: Text(
                               entry.$2,
                               style: textTheme.labelLarge?.copyWith(
                                 color: _tab == entry.$1
-                                    ? AppColors.charcoal
+                                    ? AppColors.primaryBright
                                     : AppColors.textMuted,
                               ),
                             ),

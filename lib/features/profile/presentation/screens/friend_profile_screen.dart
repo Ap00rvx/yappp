@@ -262,14 +262,14 @@ class _FriendProfileScreenState extends State<FriendProfileScreen> {
                           IconButton(
                             onPressed: () => context.pop(),
                             icon: const Icon(Icons.arrow_back_ios_new_rounded),
-                            color: AppColors.charcoal,
+                            color: AppColors.textPrimary,
                           ),
                           Expanded(
                             child: Text(
                               'Profile',
                               style: textTheme.displaySmall?.copyWith(
                                 fontWeight: FontWeight.w800,
-                                color: AppColors.charcoal,
+                                color: AppColors.textPrimary,
                               ),
                             ),
                           ),
@@ -430,9 +430,11 @@ class _FriendProfileScreenState extends State<FriendProfileScreen> {
                         Container(
                           padding: const EdgeInsets.all(AppSpacing.md),
                           decoration: BoxDecoration(
-                            color: Colors.white.withValues(alpha: 0.88),
+                            color: Colors.white.withValues(alpha: 0.07),
                             borderRadius: BorderRadius.circular(24),
-                            border: Border.all(color: AppColors.borderSubtle),
+                            border: Border.all(
+                              color: AppColors.primary.withValues(alpha: 0.25),
+                            ),
                           ),
                           child: Column(
                             children: [
@@ -742,13 +744,20 @@ class _FilterPill extends StatelessWidget {
         duration: const Duration(milliseconds: 160),
         padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
         decoration: BoxDecoration(
-          color: selected ? Colors.white : const Color(0xFFD6C0C6),
+          color: selected
+              ? AppColors.primary.withValues(alpha: 0.24)
+              : Colors.white.withValues(alpha: 0.07),
           borderRadius: AppRadii.borderPill,
+          border: Border.all(
+            color: selected
+                ? AppColors.primary.withValues(alpha: 0.65)
+                : AppColors.borderSubtle,
+          ),
           boxShadow: selected
               ? [
                   BoxShadow(
-                    color: AppColors.charcoal.withValues(alpha: 0.06),
-                    blurRadius: 10,
+                    color: AppColors.primary.withValues(alpha: 0.26),
+                    blurRadius: 12,
                     offset: const Offset(0, 4),
                   ),
                 ]
@@ -760,7 +769,7 @@ class _FilterPill extends StatelessWidget {
             Icon(
               icon,
               size: 16,
-              color: selected ? AppColors.primary : Colors.white,
+              color: selected ? AppColors.primaryBright : AppColors.textMuted,
             ),
             const SizedBox(width: 6),
             Text(
@@ -768,7 +777,7 @@ class _FilterPill extends StatelessWidget {
               style: TextStyle(
                 fontSize: 13,
                 fontWeight: FontWeight.w700,
-                color: selected ? AppColors.primary : Colors.white,
+                color: selected ? AppColors.primaryBright : AppColors.textMuted,
               ),
             ),
           ],

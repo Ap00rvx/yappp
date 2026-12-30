@@ -1,3 +1,5 @@
+import 'dart:ui';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
@@ -18,6 +20,7 @@ import '../../features/posts/presentation/bloc/posts_bloc.dart';
 import '../../features/posts/presentation/screens/feed_screen.dart';
 import '../../features/profile/presentation/bloc/profile_bloc.dart';
 import '../../features/profile/presentation/screens/profile_screen.dart';
+import '../../shared/components/press_scale.dart';
 
 /// Main authenticated shell featuring the floating 3-circle dock + charcoal `+`
 /// action button matching the *Your Journey With Friends* concept.
@@ -155,20 +158,23 @@ class _HomeShellScreenState extends State<HomeShellScreen> {
                             ),
                           ],
                         ),
-                        GestureDetector(
+                        PressScale(
                           onTap: _focusPostComposer,
                           child: Container(
-                            width: 54,
-                            height: 54,
+                            width: 56,
+                            height: 56,
                             decoration: BoxDecoration(
-                              color: AppColors.charcoal,
+                              gradient: AppColors.brandGradient,
                               shape: BoxShape.circle,
+                              border: Border.all(
+                                color: Colors.white.withValues(alpha: 0.28),
+                              ),
                               boxShadow: [
                                 BoxShadow(
-                                  color: AppColors.charcoal.withValues(
-                                    alpha: 0.24,
+                                  color: AppColors.primary.withValues(
+                                    alpha: 0.45,
                                   ),
-                                  blurRadius: 16,
+                                  blurRadius: 20,
                                   offset: const Offset(0, 6),
                                 ),
                               ],
@@ -210,24 +216,45 @@ class _DockCircleButton extends StatelessWidget {
   Widget build(BuildContext context) {
     return Tooltip(
       message: tooltip,
-      child: GestureDetector(
+      child: PressScale(
         onTap: onTap,
-        child: AnimatedContainer(
-          duration: const Duration(milliseconds: 180),
-          width: 52,
-          height: 52,
-          decoration: BoxDecoration(
-            color: selected ? AppColors.primarySoft : Colors.white,
-            shape: BoxShape.circle,
-            boxShadow: [
-              BoxShadow(
-                color: AppColors.charcoal.withValues(alpha: 0.08),
-                blurRadius: 14,
-                offset: const Offset(0, 4),
+        child: ClipOval(
+          child: BackdropFilter(
+            filter: ImageFilter.blur(sigmaX: 16, sigmaY: 16),
+            child: AnimatedContainer(
+              duration: const Duration(milliseconds: 220),
+              curve: Curves.easeOutCubic,
+              width: 52,
+              height: 52,
+              decoration: BoxDecoration(
+                color: selected
+                    ? AppColors.primary.withValues(alpha: 0.24)
+                    : Colors.white.withValues(alpha: 0.08),
+                shape: BoxShape.circle,
+                border: Border.all(
+                  color: selected
+                      ? AppColors.primary.withValues(alpha: 0.72)
+                      : Colors.white.withValues(alpha: 0.16),
+                ),
+                boxShadow: selected
+                    ? [
+                        BoxShadow(
+                          color: AppColors.primary.withValues(alpha: 0.30),
+                          blurRadius: 18,
+                          offset: const Offset(0, 4),
+                        ),
+                      ]
+                    : null,
               ),
-            ],
+              child: Icon(
+                icon,
+                color: selected
+                    ? AppColors.primaryBright
+                    : AppColors.textSecondary,
+                size: 22,
+              ),
+            ),
           ),
-          child: Icon(icon, color: AppColors.primary, size: 22),
         ),
       ),
     );

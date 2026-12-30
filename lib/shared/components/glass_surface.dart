@@ -1,9 +1,12 @@
+import 'dart:ui';
+
 import 'package:flutter/material.dart';
 
 import '../../app/theme/app_colors.dart';
 import '../../app/theme/app_spacing.dart';
 
-/// Soft pure-white rounded card surface with delicate elevation shadow.
+/// Frosted dark glassmorphic surface with backdrop blur, subtle pink-tinted
+/// specular border, and soft ambient glow.
 class GlassSurface extends StatelessWidget {
   const GlassSurface({
     super.key,
@@ -13,6 +16,7 @@ class GlassSurface extends StatelessWidget {
     this.backgroundColor = AppColors.surfaceGlass,
     this.borderColor = AppColors.borderSubtle,
     this.glowColor,
+    this.blurSigma = 18,
   });
 
   final Widget child;
@@ -21,24 +25,49 @@ class GlassSurface extends StatelessWidget {
   final Color backgroundColor;
   final Color borderColor;
   final Color? glowColor;
+  final double blurSigma;
 
   @override
   Widget build(BuildContext context) {
+    final effectiveGlow = glowColor ?? AppColors.primary;
     return DecoratedBox(
       decoration: BoxDecoration(
-        color: backgroundColor,
         borderRadius: borderRadius,
-        border: Border.all(color: borderColor),
         boxShadow: [
           BoxShadow(
-            color: (glowColor ?? AppColors.charcoal).withValues(alpha: 0.06),
+            color: effectiveGlow.withValues(alpha: 0.10),
             blurRadius: 24,
-            spreadRadius: -8,
-            offset: const Offset(0, 8),
+            spreadRadius: -10,
+            offset: const Offset(0, 10),
           ),
         ],
       ),
-      child: Padding(padding: padding, child: child),
+      child: ClipRRect(
+        borderRadius: borderRadius,
+        child: BackdropFilter(
+          filter: ImageFilter.blur(sigmaX: blurSigma, sigmaY: blurSigma),
+          child: Container(
+            padding: padding,
+            decoration: BoxDecoration(
+              gradient: LinearGradient(
+                begin: Alignment.topLeft,
+                end: Alignment.bottomRight,
+                colors: [
+                  backgroundColor.withValues(alpha: 0.14),
+                  backgroundColor.withValues(alpha: 0.06),
+                ],
+              ),
+              borderRadius: borderRadius,
+              border: Border.all(
+                color: borderColor == AppColors.borderSubtle
+                    ? Colors.white.withValues(alpha: 0.14)
+                    : borderColor,
+              ),
+            ),
+            child: child,
+          ),
+        ),
+      ),
     );
   }
 }

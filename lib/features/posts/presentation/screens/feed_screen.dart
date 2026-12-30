@@ -16,12 +16,14 @@ import '../../../../shared/components/voice_note_player.dart';
 import '../../../auth/presentation/bloc/auth_bloc.dart';
 import '../../../auth/presentation/bloc/auth_state.dart';
 import '../../../contacts/presentation/bloc/contacts_bloc.dart';
+import '../../../conversations/presentation/bloc/conversations_bloc.dart';
 import '../../../media/data/media_service.dart';
 import '../../../media/data/voice_note_service.dart';
 import '../../../profile/domain/entities/user_profile.dart';
 import '../../../profile/presentation/bloc/profile_bloc.dart';
 import '../../domain/entities/post.dart';
 import '../bloc/posts_bloc.dart';
+import '../widgets/circle_shortcuts_strip.dart';
 import '../widgets/gentle_prompt_banner.dart';
 
 /// Home feed screen faithfully styled after *Your Journey With Friends*:
@@ -103,6 +105,9 @@ class _FeedScreenState extends State<FeedScreen> {
     if (authState is AuthAuthenticated) {
       context.read<ContactsBloc>().add(
         ContactsSearchRequested(query: '', excludeUserId: authState.user.id),
+      );
+      context.read<ConversationsBloc>().add(
+        ConversationsLoadRequested(authState.user.id),
       );
     }
   }
@@ -383,9 +388,16 @@ class _FeedScreenState extends State<FeedScreen> {
                                     child: Container(
                                       width: 58,
                                       height: 58,
-                                      decoration: const BoxDecoration(
-                                        color: Colors.white,
+                                      decoration: BoxDecoration(
+                                        color: Colors.white.withValues(
+                                          alpha: 0.08,
+                                        ),
                                         shape: BoxShape.circle,
+                                        border: Border.all(
+                                          color: AppColors.primary.withValues(
+                                            alpha: 0.38,
+                                          ),
+                                        ),
                                       ),
                                       child: const Icon(
                                         Icons.add_rounded,
@@ -445,6 +457,14 @@ class _FeedScreenState extends State<FeedScreen> {
                           },
                         ),
                       ),
+                      const SizedBox(height: AppSpacing.sm),
+
+                      // Frosted-glass circle shortcuts (stacked avatars, no names)
+                      CircleShortcutsStrip(
+                        onAfterNavigate: () {
+                          if (mounted) _refreshFeed();
+                        },
+                      ),
                       const SizedBox(height: AppSpacing.md),
 
                       // Gentle typewriter prompt banner
@@ -458,13 +478,16 @@ class _FeedScreenState extends State<FeedScreen> {
                       // "Start a post" composer card
                       Container(
                         decoration: BoxDecoration(
-                          color: Colors.white,
+                          color: Colors.white.withValues(alpha: 0.07),
                           borderRadius: BorderRadius.circular(24),
+                          border: Border.all(
+                            color: Colors.white.withValues(alpha: 0.14),
+                          ),
                           boxShadow: [
                             BoxShadow(
-                              color: AppColors.charcoal.withValues(alpha: 0.05),
-                              blurRadius: 20,
-                              offset: const Offset(0, 8),
+                              color: AppColors.primary.withValues(alpha: 0.10),
+                              blurRadius: 24,
+                              offset: const Offset(0, 10),
                             ),
                           ],
                         ),

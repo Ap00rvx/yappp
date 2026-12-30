@@ -23,14 +23,14 @@ begin
     raise exception 'Push token is required' using errcode = '22023';
   end if;
 
-  insert into public.user_devices (user_id, push_token, platform, device_name, last_seen_at)
+  insert into public.user_devices (user_id, push_token, platform, device_name, last_active_at)
   values (v_uid, trim(p_push_token), coalesce(nullif(trim(p_platform), ''), 'android'), p_device_name, now())
   on conflict (push_token)
   do update set
     user_id = excluded.user_id,
     platform = excluded.platform,
     device_name = coalesce(excluded.device_name, public.user_devices.device_name),
-    last_seen_at = now();
+    last_active_at = now();
 end;
 $$;
 

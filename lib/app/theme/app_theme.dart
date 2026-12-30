@@ -5,15 +5,18 @@ import 'app_colors.dart';
 import 'app_spacing.dart';
 import 'app_typography.dart';
 
-/// Builds the Material 3 blush-pastel theme for `yappp`.
+/// Material 3 obsidian-black & luminous-pink glassmorphic theme for `yappp`.
 final class AppTheme {
   const AppTheme._();
 
-  static ThemeData light() {
-    const colorScheme = ColorScheme.light(
+  static ThemeData light() => dark();
+
+  static ThemeData dark() {
+    const colorScheme = ColorScheme.dark(
       primary: AppColors.primary,
+      onPrimary: AppColors.primaryInk,
       secondary: AppColors.secondary,
-      onSecondary: AppColors.charcoal,
+      onSecondary: AppColors.textPrimary,
       tertiary: AppColors.tertiary,
       error: AppColors.danger,
       surface: AppColors.surfaceBase,
@@ -24,7 +27,7 @@ final class AppTheme {
 
     return ThemeData(
       useMaterial3: true,
-      brightness: Brightness.light,
+      brightness: Brightness.dark,
       colorScheme: colorScheme,
       scaffoldBackgroundColor: AppColors.surfaceVoid,
       fontFamily: AppTypography.bodyFontFamily,
@@ -36,16 +39,25 @@ final class AppTheme {
         elevation: 0,
         scrolledUnderElevation: 0,
         centerTitle: false,
-        systemOverlayStyle: SystemUiOverlayStyle.dark,
+        systemOverlayStyle: SystemUiOverlayStyle.light,
       ),
       dividerTheme: const DividerThemeData(
         color: AppColors.borderSubtle,
         thickness: 1,
         space: 1,
       ),
+      dialogTheme: const DialogThemeData(
+        backgroundColor: AppColors.surfaceElevated,
+        shape: RoundedRectangleBorder(borderRadius: AppRadii.borderXl),
+      ),
+      snackBarTheme: const SnackBarThemeData(
+        backgroundColor: AppColors.surfaceOverlay,
+        contentTextStyle: TextStyle(color: AppColors.textPrimary),
+        behavior: SnackBarBehavior.floating,
+      ),
       inputDecorationTheme: InputDecorationTheme(
         filled: true,
-        fillColor: AppColors.surfaceElevated,
+        fillColor: Colors.white.withValues(alpha: 0.06),
         hintStyle: AppTypography.textTheme.bodyMedium?.copyWith(
           color: AppColors.textMuted,
         ),
@@ -63,35 +75,27 @@ final class AppTheme {
         ),
         focusedBorder: const OutlineInputBorder(
           borderRadius: AppRadii.borderMd,
-          borderSide: BorderSide(color: AppColors.primary, width: 1.4),
+          borderSide: BorderSide(color: AppColors.primary, width: 1.5),
         ),
         errorBorder: const OutlineInputBorder(
           borderRadius: AppRadii.borderMd,
           borderSide: BorderSide(color: AppColors.danger),
         ),
-        focusedErrorBorder: const OutlineInputBorder(
-          borderRadius: AppRadii.borderMd,
-          borderSide: BorderSide(color: AppColors.danger, width: 1.4),
-        ),
-      ),
-      snackBarTheme: const SnackBarThemeData(
-        backgroundColor: AppColors.charcoal,
-        contentTextStyle: TextStyle(color: Colors.white),
-        behavior: SnackBarBehavior.floating,
-        shape: RoundedRectangleBorder(borderRadius: AppRadii.borderMd),
       ),
       cardTheme: const CardThemeData(
-        color: AppColors.surfaceElevated,
+        color: AppColors.surfaceGlass,
         elevation: 0,
-        margin: EdgeInsets.zero,
         shape: RoundedRectangleBorder(
-          borderRadius: AppRadii.borderLg,
+          borderRadius: AppRadii.borderXl,
           side: BorderSide(color: AppColors.borderSubtle),
         ),
       ),
+      pageTransitionsTheme: const PageTransitionsTheme(
+        builders: {
+          TargetPlatform.android: CupertinoPageTransitionsBuilder(),
+          TargetPlatform.iOS: CupertinoPageTransitionsBuilder(),
+        },
+      ),
     );
   }
-
-  /// Alias retained for callers while transitioning.
-  static ThemeData dark() => light();
 }
