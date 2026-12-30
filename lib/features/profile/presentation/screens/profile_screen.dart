@@ -72,8 +72,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
       return;
     }
     final media = await sl<MediaService>().pickImage(
-      maxWidth: 640,
-      imageQuality: 85,
+      profile: MediaUploadProfile.avatar,
     );
     if (media == null || !mounted) return;
 

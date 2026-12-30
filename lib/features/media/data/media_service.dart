@@ -1,66 +1,121 @@
 import 'dart:typed_data';
 
+import 'package:flutter_image_compress/flutter_image_compress.dart';
 import 'package:image_picker/image_picker.dart';
 
 import '../../../core/errors/app_failure.dart';
+import '../../../core/logging/app_logger.dart';
 import '../../../core/networking/adapters/supabase_adapters.dart';
 import '../../../core/networking/request_manager/request_result.dart';
 import '../../../core/supabase/supabase_tables.dart';
 import '../../../core/utils/id_generator.dart';
 
-/// Selected local image bytes ready for preview and upload.
+/// Instagram-style compression presets applied before upload.
+enum MediaUploadProfile {
+  /// Feed posts & chat photos: crisp on mobile screens, fast upload.
+  post(maxDimension: 1080, quality: 78),
+
+  /// Profile avatars: compact square-friendly thumbnail.
+  avatar(maxDimension: 400, quality: 75);
+
+  const MediaUploadProfile({required this.maxDimension, required this.quality});
+
+  final int maxDimension;
+  final int quality;
+}
+
+/// Selected & compressed local image bytes ready for preview and upload.
 final class PickedMedia {
   const PickedMedia({
     required this.bytes,
     required this.extension,
     required this.contentType,
+    required this.originalBytes,
   });
 
   final Uint8List bytes;
   final String extension;
   final String contentType;
+  final int originalBytes;
 }
 
-/// Handles picking images and uploading them through [SupabaseStorageAdapter]
-/// (which routes all uploads through `RequestManager`).
+/// Handles picking, Instagram-style compressing (EXIF-stripped JPEG), and
+/// uploading images through [SupabaseStorageAdapter] / `RequestManager`.
 final class MediaService {
   MediaService({
     required SupabaseStorageAdapter storageAdapter,
     required IdGenerator idGenerator,
+    AppLogger? logger,
     ImagePicker? picker,
   }) : _storageAdapter = storageAdapter,
        _idGenerator = idGenerator,
+       _logger = logger,
        _picker = picker ?? ImagePicker();
 
   final SupabaseStorageAdapter _storageAdapter;
   final IdGenerator _idGenerator;
+  final AppLogger? _logger;
   final ImagePicker _picker;
 
   Future<PickedMedia?> pickImage({
     ImageSource source = ImageSource.gallery,
-    double maxWidth = 1440,
-    int imageQuality = 82,
+    MediaUploadProfile profile = MediaUploadProfile.post,
   }) async {
     final file = await _picker.pickImage(
       source: source,
-      maxWidth: maxWidth,
-      imageQuality: imageQuality,
+      maxWidth: profile.maxDimension.toDouble(),
+      maxHeight: profile.maxDimension.toDouble(),
     );
     if (file == null) return null;
 
-    final bytes = await file.readAsBytes();
-    final lower = file.name.toLowerCase();
-    final (ext, contentType) = lower.endsWith('.png')
-        ? ('png', 'image/png')
-        : (lower.endsWith('.webp')
-              ? ('webp', 'image/webp')
-              : ('jpg', 'image/jpeg'));
+    final rawBytes = await file.readAsBytes();
+    final compressed = await _compressBytes(rawBytes, profile);
 
-    return PickedMedia(bytes: bytes, extension: ext, contentType: contentType);
+    _logger?.info(
+      'Compressed image for upload',
+      tag: 'media',
+      data: {
+        'profile': profile.name,
+        'originalKb': (rawBytes.length / 1024).round(),
+        'compressedKb': (compressed.bytes.length / 1024).round(),
+      },
+    );
+
+    return compressed;
   }
 
-  /// Uploads a post image to `post-media/{userId}/{uuid}.{ext}` and returns
-  /// its public URL.
+  Future<PickedMedia> _compressBytes(
+    Uint8List rawBytes,
+    MediaUploadProfile profile,
+  ) async {
+    try {
+      final result = await FlutterImageCompress.compressWithList(
+        rawBytes,
+        minWidth: profile.maxDimension,
+        minHeight: profile.maxDimension,
+        quality: profile.quality,
+      );
+      if (result.isNotEmpty) {
+        return PickedMedia(
+          bytes: result,
+          extension: 'jpg',
+          contentType: 'image/jpeg',
+          originalBytes: rawBytes.length,
+        );
+      }
+    } catch (_) {
+      // Fallback cleanly on platforms without native compressor support.
+    }
+
+    return PickedMedia(
+      bytes: rawBytes,
+      extension: 'jpg',
+      contentType: 'image/jpeg',
+      originalBytes: rawBytes.length,
+    );
+  }
+
+  /// Uploads a compressed post image to `post-media/{userId}/{uuid}.jpg`.
   Future<RequestResult<String>> uploadPostImage({
     required String userId,
     required PickedMedia media,
@@ -98,8 +153,7 @@ final class MediaService {
     };
   }
 
-  /// Uploads a user avatar to `avatars/{userId}/avatar.{ext}` (upsert) and
-  /// returns its cache-busted public URL.
+  /// Uploads a compressed avatar to `avatars/{userId}/avatar.jpg` (upsert).
   Future<RequestResult<String>> uploadAvatar({
     required String userId,
     required PickedMedia media,

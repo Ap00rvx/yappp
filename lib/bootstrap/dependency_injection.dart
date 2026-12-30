@@ -167,6 +167,7 @@ Future<void> configureDependencies({
         () => MediaService(
           storageAdapter: sl<SupabaseStorageAdapter>(),
           idGenerator: sl<IdGenerator>(),
+          logger: sl<AppLogger>(),
         ),
       );
   }
