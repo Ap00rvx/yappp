@@ -37,4 +37,15 @@ final class PostsRepositoryImpl implements PostsRepository {
     durationSeconds: durationSeconds,
     cardColorIndex: cardColorIndex,
   );
+
+  @override
+  Future<RequestResult<Post>> updatePost({
+    required String postId,
+    required String title,
+    required String body,
+  }) => _remote.updatePost(postId: postId, title: title, body: body);
+
+  @override
+  Future<RequestResult<void>> deletePost(String postId) =>
+      _remote.deletePost(postId);
 }

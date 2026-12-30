@@ -19,6 +19,7 @@ import '../../../contacts/presentation/bloc/contacts_bloc.dart';
 import '../../../media/data/media_service.dart';
 import '../../../media/data/voice_note_service.dart';
 import '../../../profile/domain/entities/user_profile.dart';
+import '../../../profile/presentation/bloc/profile_bloc.dart';
 import '../../domain/entities/post.dart';
 import '../bloc/posts_bloc.dart';
 
@@ -286,7 +287,22 @@ class _FeedScreenState extends State<FeedScreen> {
                     // Header row
                     Row(
                       children: [
-                        AppAvatar(initials: user?.initials ?? 'YA', size: 50),
+                        BlocBuilder<ProfileBloc, ProfileState>(
+                          builder: (context, profileState) {
+                            final profile = profileState is ProfileLoaded
+                                ? profileState.profile
+                                : null;
+                            final url = profile?.avatarUrl;
+                            return AppAvatar(
+                              initials:
+                                  profile?.initials ?? user?.initials ?? 'YA',
+                              imageProvider: url != null && url.isNotEmpty
+                                  ? NetworkImage(url)
+                                  : null,
+                              size: 50,
+                            );
+                          },
+                        ),
                         const SizedBox(width: AppSpacing.sm),
                         Expanded(
                           child: Text(
@@ -609,40 +625,66 @@ class _FeedScreenState extends State<FeedScreen> {
                     ),
                     const SizedBox(height: AppSpacing.lg),
 
-                    // Full-width audio posts + Bento grid for moments
+                    // Chronological feed (newest first): audio-only posts as
+                    // full-width rows inline with bento clusters of visual posts.
                     BlocBuilder<PostsBloc, PostsState>(
                       builder: (context, state) {
-                        final allPosts = state.posts.isNotEmpty
-                            ? state.posts
-                            : _seedMoments;
-                        final audioPosts = allPosts
-                            .where((p) => p.isVoice && p.audioUrl != null)
-                            .toList(growable: false);
-                        final visualPosts = allPosts
-                            .where((p) => !(p.isVoice && p.audioUrl != null))
-                            .toList(growable: false);
+                        final allPosts = List<Post>.of(
+                          state.posts.isNotEmpty ? state.posts : _seedMoments,
+                        )..sort((a, b) => b.createdAt.compareTo(a.createdAt));
 
-                        return Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            // Show real audio posts as full-width rows, or
-                            // calm featured sample when none exist yet.
-                            if (audioPosts.isNotEmpty)
-                              for (final audio in audioPosts) ...[
-                                _VoicePostRow(post: audio),
-                                const SizedBox(height: AppSpacing.lg),
-                              ]
-                            else ...[
+                        final hasAnyAudio = allPosts.any(
+                          (p) =>
+                              p.audioUrl != null &&
+                              (p.imageUrl == null || p.imageUrl!.isEmpty),
+                        );
+
+                        final sections = <Widget>[];
+                        final visualBuffer = <Post>[];
+
+                        void flushVisuals() {
+                          if (visualBuffer.isEmpty) return;
+                          sections
+                            ..add(
+                              _BentoPostsGrid(
+                                posts: List<Post>.of(visualBuffer),
+                              ),
+                            )
+                            ..add(const SizedBox(height: AppSpacing.lg));
+                          visualBuffer.clear();
+                        }
+
+                        if (!hasAnyAudio && state.posts.isEmpty) {
+                          sections
+                            ..add(
                               _FeaturedSampleVoiceRow(
                                 isPlaying: _isPlayingSample,
                                 onToggle: () => setState(
                                   () => _isPlayingSample = !_isPlayingSample,
                                 ),
                               ),
-                              const SizedBox(height: AppSpacing.lg),
-                            ],
-                            _BentoPostsGrid(posts: visualPosts),
-                          ],
+                            )
+                            ..add(const SizedBox(height: AppSpacing.lg));
+                        }
+
+                        for (final post in allPosts) {
+                          final isAudioOnly =
+                              post.audioUrl != null &&
+                              (post.imageUrl == null || post.imageUrl!.isEmpty);
+                          if (isAudioOnly) {
+                            flushVisuals();
+                            sections
+                              ..add(_VoicePostRow(post: post))
+                              ..add(const SizedBox(height: AppSpacing.lg));
+                          } else {
+                            visualBuffer.add(post);
+                          }
+                        }
+                        flushVisuals();
+
+                        return Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: sections,
                         );
                       },
                     ),
@@ -980,6 +1022,7 @@ class _MomentCard extends StatelessWidget {
             AppColors.postCardPalette.length];
     final textTheme = Theme.of(context).textTheme;
     final hasImage = post.imageUrl != null && post.imageUrl!.isNotEmpty;
+    final hasAudio = post.audioUrl != null && post.audioUrl!.isNotEmpty;
     final hasAvatar =
         post.authorAvatarUrl != null && post.authorAvatarUrl!.isNotEmpty;
 
@@ -1054,6 +1097,19 @@ class _MomentCard extends StatelessWidget {
                           ),
                         ),
                       ),
+                      if (hasAudio)
+                        Container(
+                          padding: const EdgeInsets.all(4),
+                          decoration: BoxDecoration(
+                            color: Colors.black.withValues(alpha: 0.45),
+                            shape: BoxShape.circle,
+                          ),
+                          child: const Icon(
+                            Icons.graphic_eq_rounded,
+                            size: 13,
+                            color: Colors.white,
+                          ),
+                        ),
                     ],
                   ),
                   const SizedBox(height: 8),

@@ -72,4 +72,47 @@ final class PostsRemoteDataSource {
       },
     );
   }
+
+  Future<RequestResult<Post>> updatePost({
+    required String postId,
+    required String title,
+    required String body,
+  }) {
+    return _dbAdapter.run<Post>(
+      metadata: const RequestMetadata(
+        operationName: 'posts.update',
+        operationType: RequestOperationType.supabaseDb,
+        featureTag: 'posts',
+        isMutation: true,
+      ),
+      config: const RequestConfig(priority: RequestPriority.high),
+      operation: (client) async {
+        final row = await client
+            .from(SupabaseTables.posts)
+            .update({'title': title.trim(), 'body': body.trim()})
+            .eq('id', postId)
+            .select('*, profiles(display_name, username, avatar_url)')
+            .single();
+        return PostDto.fromJson(row);
+      },
+    );
+  }
+
+  Future<RequestResult<void>> deletePost(String postId) {
+    return _dbAdapter.run<void>(
+      metadata: const RequestMetadata(
+        operationName: 'posts.delete',
+        operationType: RequestOperationType.supabaseDb,
+        featureTag: 'posts',
+        isMutation: true,
+      ),
+      config: const RequestConfig(priority: RequestPriority.high),
+      operation: (client) async {
+        await client
+            .from(SupabaseTables.posts)
+            .update({'deleted_at': DateTime.now().toUtc().toIso8601String()})
+            .eq('id', postId);
+      },
+    );
+  }
 }

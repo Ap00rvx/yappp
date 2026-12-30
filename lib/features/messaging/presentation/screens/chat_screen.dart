@@ -163,6 +163,7 @@ class _ChatScreenState extends State<ChatScreen> {
   }
 
   void _showReactions(Message message) {
+    final isMine = message.senderId == widget.currentUserId;
     showModalBottomSheet<void>(
       context: context,
       backgroundColor: AppColors.surfaceElevated,
@@ -173,32 +174,116 @@ class _ChatScreenState extends State<ChatScreen> {
         return SafeArea(
           child: Padding(
             padding: const EdgeInsets.all(AppSpacing.lg),
-            child: Row(
-              mainAxisAlignment: MainAxisAlignment.spaceAround,
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
               children: [
-                for (final emoji in _quickReactions)
-                  InkWell(
-                    borderRadius: AppRadii.borderPill,
-                    onTap: () {
-                      Navigator.of(sheetContext).pop();
-                      context.read<MessagingBloc>().add(
-                        MessageReactionToggled(
-                          messageId: message.id,
-                          emoji: emoji,
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceAround,
+                  children: [
+                    for (final emoji in _quickReactions)
+                      InkWell(
+                        borderRadius: AppRadii.borderPill,
+                        onTap: () {
+                          Navigator.of(sheetContext).pop();
+                          context.read<MessagingBloc>().add(
+                            MessageReactionToggled(
+                              messageId: message.id,
+                              emoji: emoji,
+                            ),
+                          );
+                        },
+                        child: Padding(
+                          padding: const EdgeInsets.all(AppSpacing.sm),
+                          child: Text(
+                            emoji,
+                            style: const TextStyle(fontSize: 28),
+                          ),
                         ),
-                      );
-                    },
-                    child: Padding(
-                      padding: const EdgeInsets.all(AppSpacing.sm),
-                      child: Text(emoji, style: const TextStyle(fontSize: 28)),
-                    ),
+                      ),
+                  ],
+                ),
+                if (isMine && !message.isDeleted) ...[
+                  const Divider(height: AppSpacing.lg),
+                  Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceEvenly,
+                    children: [
+                      if (message.type == 'text')
+                        TextButton.icon(
+                          onPressed: () {
+                            Navigator.of(sheetContext).pop();
+                            unawaited(_showEditMessageDialog(message));
+                          },
+                          icon: const Icon(Icons.edit_outlined, size: 18),
+                          label: const Text('Edit'),
+                        ),
+                      TextButton.icon(
+                        onPressed: () {
+                          Navigator.of(sheetContext).pop();
+                          context.read<MessagingBloc>().add(
+                            MessageDeleteRequested(message.id),
+                          );
+                        },
+                        icon: const Icon(
+                          Icons.delete_outline_rounded,
+                          size: 18,
+                          color: AppColors.danger,
+                        ),
+                        label: const Text(
+                          'Delete',
+                          style: TextStyle(color: AppColors.danger),
+                        ),
+                      ),
+                    ],
                   ),
+                ],
               ],
             ),
           ),
         );
       },
     );
+  }
+
+  Future<void> _showEditMessageDialog(Message message) async {
+    final controller = TextEditingController(text: message.body);
+    try {
+      final saved = await showDialog<bool>(
+        context: context,
+        builder: (ctx) => AlertDialog(
+          title: const Text('Edit message'),
+          content: TextField(
+            controller: controller,
+            minLines: 1,
+            maxLines: 4,
+            autofocus: true,
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.of(ctx).pop(false),
+              child: const Text('Cancel'),
+            ),
+            FilledButton(
+              onPressed: () => Navigator.of(ctx).pop(true),
+              style: FilledButton.styleFrom(
+                backgroundColor: AppColors.charcoal,
+                foregroundColor: Colors.white,
+              ),
+              child: const Text('Save'),
+            ),
+          ],
+        ),
+      );
+      if (saved == true && controller.text.trim().isNotEmpty && mounted) {
+        context.read<MessagingBloc>().add(
+          MessageEditRequested(
+            messageId: message.id,
+            body: controller.text.trim(),
+          ),
+        );
+      }
+    } finally {
+      controller.dispose();
+    }
   }
 
   @override
@@ -499,13 +584,13 @@ class _MessageBubble extends StatelessWidget {
                 mainAxisSize: MainAxisSize.min,
                 children: [
                   Text(
-                    switch (message.status) {
+                    '${message.editedAt != null && !message.isDeleted ? 'Edited · ' : ''}${switch (message.status) {
                       MessageStatus.sending => 'Sending…',
                       MessageStatus.sent => 'Sent',
                       MessageStatus.delivered => 'Delivered',
                       MessageStatus.read => 'Read',
                       MessageStatus.failed => 'Failed',
-                    },
+                    }}',
                     style: textTheme.labelSmall?.copyWith(
                       color: message.status == MessageStatus.failed
                           ? AppColors.danger

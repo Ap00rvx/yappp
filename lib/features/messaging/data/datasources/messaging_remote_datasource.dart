@@ -161,4 +161,49 @@ final class MessagingRemoteDataSource {
       },
     );
   }
+
+  Future<RequestResult<Message>> editMessage({
+    required String messageId,
+    required String body,
+  }) {
+    return _dbAdapter.run<Message>(
+      metadata: const RequestMetadata(
+        operationName: 'messaging.editMessage',
+        operationType: RequestOperationType.supabaseDb,
+        featureTag: 'messaging',
+        isMutation: true,
+      ),
+      config: const RequestConfig(priority: RequestPriority.high),
+      operation: (client) async {
+        final row = await client
+            .from(SupabaseTables.messages)
+            .update({
+              'body': body.trim(),
+              'edited_at': DateTime.now().toUtc().toIso8601String(),
+            })
+            .eq('id', messageId)
+            .select()
+            .single();
+        return MessageDto.fromJson(row);
+      },
+    );
+  }
+
+  Future<RequestResult<void>> deleteMessage(String messageId) {
+    return _dbAdapter.run<void>(
+      metadata: const RequestMetadata(
+        operationName: 'messaging.deleteMessage',
+        operationType: RequestOperationType.supabaseDb,
+        featureTag: 'messaging',
+        isMutation: true,
+      ),
+      config: const RequestConfig(priority: RequestPriority.high),
+      operation: (client) async {
+        await client
+            .from(SupabaseTables.messages)
+            .update({'deleted_at': DateTime.now().toUtc().toIso8601String()})
+            .eq('id', messageId);
+      },
+    );
+  }
 }

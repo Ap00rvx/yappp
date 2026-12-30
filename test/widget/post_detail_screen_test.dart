@@ -4,7 +4,7 @@ import 'package:yappp/features/posts/domain/entities/post.dart';
 import 'package:yappp/features/posts/presentation/screens/post_detail_screen.dart';
 
 void main() {
-  testWidgets('PostDetailScreen displays only author and post details', (
+  testWidgets('PostDetailScreen renders editorial layout without likes', (
     tester,
   ) async {
     final post = Post(
@@ -21,8 +21,8 @@ void main() {
     await tester.pumpWidget(MaterialApp(home: PostDetailScreen(post: post)));
 
     expect(find.text('Mira'), findsOneWidget);
-    expect(find.text('@mira · 28 Dec 2026'), findsOneWidget);
-    expect(find.text('Thoughtful'), findsOneWidget);
+    expect(find.text('@mira'), findsNWidgets(2));
+    expect(find.text('THOUGHTFUL  ·  28 DEC 2026'), findsOneWidget);
     expect(find.text('Thoughts before bed'), findsOneWidget);
     expect(find.text('Quiet evening walk after the rain.'), findsOneWidget);
     expect(find.textContaining('Like'), findsNothing);

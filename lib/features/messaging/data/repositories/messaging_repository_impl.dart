@@ -53,4 +53,14 @@ final class MessagingRepositoryImpl implements MessagingRepository {
     emoji: emoji,
     add: add,
   );
+
+  @override
+  Future<RequestResult<Message>> editMessage({
+    required String messageId,
+    required String body,
+  }) => _remote.editMessage(messageId: messageId, body: body);
+
+  @override
+  Future<RequestResult<void>> deleteMessage(String messageId) =>
+      _remote.deleteMessage(messageId);
 }

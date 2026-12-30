@@ -27,4 +27,11 @@ abstract interface class MessagingRepository {
     required String emoji,
     required bool add,
   });
+
+  Future<RequestResult<Message>> editMessage({
+    required String messageId,
+    required String body,
+  });
+
+  Future<RequestResult<void>> deleteMessage(String messageId);
 }

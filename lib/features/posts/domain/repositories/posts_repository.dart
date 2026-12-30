@@ -17,4 +17,12 @@ abstract interface class PostsRepository {
     int? durationSeconds,
     int cardColorIndex = 0,
   });
+
+  Future<RequestResult<Post>> updatePost({
+    required String postId,
+    required String title,
+    required String body,
+  });
+
+  Future<RequestResult<void>> deletePost(String postId);
 }

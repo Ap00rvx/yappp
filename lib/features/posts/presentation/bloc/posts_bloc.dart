@@ -59,6 +59,29 @@ final class PostCreateRequested extends PostsEvent {
   ];
 }
 
+final class PostUpdateRequested extends PostsEvent {
+  const PostUpdateRequested({
+    required this.postId,
+    required this.title,
+    required this.body,
+  });
+
+  final String postId;
+  final String title;
+  final String body;
+
+  @override
+  List<Object?> get props => [postId, title, body];
+}
+
+final class PostDeleteRequested extends PostsEvent {
+  const PostDeleteRequested(this.postId);
+  final String postId;
+
+  @override
+  List<Object?> get props => [postId];
+}
+
 final class PostsState extends Equatable {
   const PostsState({
     this.posts = const <Post>[],
@@ -103,6 +126,8 @@ final class PostsBloc extends Bloc<PostsEvent, PostsState> {
        super(const PostsState()) {
     on<PostsLoadRequested>(_onLoad, transformer: restartable());
     on<PostCreateRequested>(_onCreate, transformer: sequential());
+    on<PostUpdateRequested>(_onUpdate, transformer: sequential());
+    on<PostDeleteRequested>(_onDelete, transformer: sequential());
   }
 
   final PostsRepository _repository;
@@ -192,6 +217,45 @@ final class PostsBloc extends Bloc<PostsEvent, PostsState> {
       case RequestCancelled():
         if (idx != -1) updated.removeAt(idx);
         emit(state.copyWith(posts: updated, isPublishing: false));
+    }
+  }
+
+  Future<void> _onUpdate(
+    PostUpdateRequested event,
+    Emitter<PostsState> emit,
+  ) async {
+    final result = await _repository.updatePost(
+      postId: event.postId,
+      title: event.title,
+      body: event.body,
+    );
+    switch (result) {
+      case RequestSuccess(:final data):
+        final list = List<Post>.of(state.posts);
+        final idx = list.indexWhere((p) => p.id == data.id);
+        if (idx != -1) list[idx] = data;
+        emit(state.copyWith(posts: list, clearFailure: true));
+      case RequestFailure(:final failure):
+        emit(state.copyWith(failure: failure));
+      case RequestCancelled():
+        break;
+    }
+  }
+
+  Future<void> _onDelete(
+    PostDeleteRequested event,
+    Emitter<PostsState> emit,
+  ) async {
+    final previous = state.posts;
+    emit(
+      state.copyWith(
+        posts: previous.where((p) => p.id != event.postId).toList(),
+        clearFailure: true,
+      ),
+    );
+    final result = await _repository.deletePost(event.postId);
+    if (result is RequestFailure<void>) {
+      emit(state.copyWith(posts: previous, failure: result.failure));
     }
   }
 }

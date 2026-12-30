@@ -65,6 +65,24 @@ final class MessageReactionToggled extends MessagingEvent {
   List<Object?> get props => [messageId, emoji];
 }
 
+final class MessageEditRequested extends MessagingEvent {
+  const MessageEditRequested({required this.messageId, required this.body});
+
+  final String messageId;
+  final String body;
+
+  @override
+  List<Object?> get props => [messageId, body];
+}
+
+final class MessageDeleteRequested extends MessagingEvent {
+  const MessageDeleteRequested(this.messageId);
+  final String messageId;
+
+  @override
+  List<Object?> get props => [messageId];
+}
+
 final class MessagingTypingChanged extends MessagingEvent {
   const MessagingTypingChanged(this.isTyping);
   final bool isTyping;
@@ -159,6 +177,8 @@ final class MessagingBloc extends Bloc<MessagingEvent, MessagingState> {
     on<MessageSendRequested>(_onSend, transformer: sequential());
     on<MessageRetryRequested>(_onRetry, transformer: sequential());
     on<MessageReactionToggled>(_onToggleReaction, transformer: sequential());
+    on<MessageEditRequested>(_onEdit, transformer: sequential());
+    on<MessageDeleteRequested>(_onDelete, transformer: sequential());
     on<MessagingTypingChanged>(_onLocalTypingChanged);
     on<_RealtimeEventReceived>(_onRealtimeEvent);
 
@@ -354,6 +374,67 @@ final class MessagingBloc extends Bloc<MessagingEvent, MessagingState> {
     if (result is RequestFailure<void>) {
       final revertList = List<Message>.of(state.messages)..[idx] = original;
       emit(state.copyWith(messages: revertList, failure: result.failure));
+    }
+  }
+
+  Future<void> _onEdit(
+    MessageEditRequested event,
+    Emitter<MessagingState> emit,
+  ) async {
+    final text = event.body.trim();
+    if (text.isEmpty) return;
+
+    final idx = state.messages.indexWhere((m) => m.id == event.messageId);
+    if (idx == -1) return;
+
+    final original = state.messages[idx];
+    final list = List<Message>.of(state.messages)
+      ..[idx] = original.copyWith(body: text, editedAt: _clock.now());
+    emit(state.copyWith(messages: list, clearFailure: true));
+
+    final result = await _repository.editMessage(
+      messageId: event.messageId,
+      body: text,
+    );
+    switch (result) {
+      case RequestSuccess(:final data):
+        final merged = List<Message>.of(state.messages);
+        final currentIdx = merged.indexWhere((m) => m.id == data.id);
+        if (currentIdx != -1) {
+          merged[currentIdx] = _conflictResolver.resolveMessage(
+            local: merged[currentIdx],
+            incoming: data,
+          );
+        }
+        emit(state.copyWith(messages: merged));
+      case RequestFailure(:final failure):
+        final revert = List<Message>.of(state.messages);
+        final currentIdx = revert.indexWhere((m) => m.id == original.id);
+        if (currentIdx != -1) revert[currentIdx] = original;
+        emit(state.copyWith(messages: revert, failure: failure));
+      case RequestCancelled():
+        break;
+    }
+  }
+
+  Future<void> _onDelete(
+    MessageDeleteRequested event,
+    Emitter<MessagingState> emit,
+  ) async {
+    final idx = state.messages.indexWhere((m) => m.id == event.messageId);
+    if (idx == -1) return;
+
+    final original = state.messages[idx];
+    final list = List<Message>.of(state.messages)
+      ..[idx] = original.copyWith(body: '', deletedAt: _clock.now());
+    emit(state.copyWith(messages: list, clearFailure: true));
+
+    final result = await _repository.deleteMessage(event.messageId);
+    if (result is RequestFailure<void>) {
+      final revert = List<Message>.of(state.messages);
+      final currentIdx = revert.indexWhere((m) => m.id == original.id);
+      if (currentIdx != -1) revert[currentIdx] = original;
+      emit(state.copyWith(messages: revert, failure: result.failure));
     }
   }
 

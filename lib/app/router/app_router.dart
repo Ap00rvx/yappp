@@ -2,6 +2,7 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../bootstrap/dependency_injection.dart';
+import '../../core/networking/request_manager/request_result.dart';
 import '../../features/auth/presentation/bloc/auth_bloc.dart';
 import '../../features/auth/presentation/bloc/auth_state.dart';
 import '../../features/auth/presentation/screens/auth_screen.dart';
@@ -9,6 +10,7 @@ import '../../features/messaging/presentation/bloc/messaging_bloc.dart';
 import '../../features/messaging/presentation/screens/chat_screen.dart';
 import '../../features/onboarding/presentation/screens/onboarding_screen.dart';
 import '../../features/posts/domain/entities/post.dart';
+import '../../features/posts/domain/repositories/posts_repository.dart';
 import '../../features/posts/presentation/screens/post_detail_screen.dart';
 import '../../features/settings/presentation/screens/settings_screen.dart';
 import '../shell/home_shell_screen.dart';
@@ -66,7 +68,33 @@ GoRouter createAppRouter({
         builder: (context, state) {
           final post = state.extra;
           if (post is Post) {
-            return PostDetailScreen(post: post);
+            final authState = authBloc.state;
+            final currentUserId = authState is AuthAuthenticated
+                ? authState.user.id
+                : '';
+            final isOwner = post.authorId == currentUserId;
+            return PostDetailScreen(
+              post: post,
+              isOwner: isOwner,
+              onEdit: sl.isRegistered<PostsRepository>()
+                  ? (title, body) async {
+                      final res = await sl<PostsRepository>().updatePost(
+                        postId: post.id,
+                        title: title,
+                        body: body,
+                      );
+                      return res is RequestSuccess<Post> ? res.data : null;
+                    }
+                  : null,
+              onDelete: sl.isRegistered<PostsRepository>()
+                  ? () async {
+                      final res = await sl<PostsRepository>().deletePost(
+                        post.id,
+                      );
+                      return res is RequestSuccess<void>;
+                    }
+                  : null,
+            );
           }
           return const HomeShellScreen();
         },
