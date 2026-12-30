@@ -24,6 +24,19 @@ import '../features/auth/data/repositories/auth_repository_impl.dart';
 import '../features/auth/domain/repositories/auth_repository.dart';
 import '../features/auth/presentation/bloc/auth_bloc.dart';
 import '../features/auth/presentation/bloc/auth_event.dart';
+import '../features/contacts/presentation/bloc/contacts_bloc.dart';
+import '../features/conversations/data/datasources/conversations_remote_datasource.dart';
+import '../features/conversations/data/repositories/conversations_repository_impl.dart';
+import '../features/conversations/domain/repositories/conversations_repository.dart';
+import '../features/conversations/presentation/bloc/conversations_bloc.dart';
+import '../features/messaging/data/datasources/messaging_remote_datasource.dart';
+import '../features/messaging/data/repositories/messaging_repository_impl.dart';
+import '../features/messaging/domain/repositories/messaging_repository.dart';
+import '../features/messaging/presentation/bloc/messaging_bloc.dart';
+import '../features/profile/data/datasources/profile_remote_datasource.dart';
+import '../features/profile/data/repositories/profile_repository_impl.dart';
+import '../features/profile/domain/repositories/profile_repository.dart';
+import '../features/profile/presentation/bloc/profile_bloc.dart';
 import 'environment.dart';
 
 /// Single composition root for `yappp`.
@@ -31,7 +44,7 @@ import 'environment.dart';
 /// Uses `get_it` for dependency injection (no Riverpod, no `package:provider`).
 final GetIt sl = GetIt.instance;
 
-/// Registers all core, networking, Supabase, and auth dependencies (Phases 1–3).
+/// Registers all core, networking, Supabase, and feature dependencies (Phases 1–4).
 Future<void> configureDependencies({
   required EnvironmentConfig environment,
   CrashReporter crashReporter = const NoOpCrashReporter(),
@@ -39,6 +52,9 @@ Future<void> configureDependencies({
   SecureStorage? secureStorage,
   SupabaseGateway? supabaseGateway,
   AuthRepository? authRepository,
+  ProfileRepository? profileRepository,
+  ConversationsRepository? conversationsRepository,
+  MessagingRepository? messagingRepository,
   SessionRefresher? sessionRefresher,
   bool reset = false,
 }) async {
@@ -147,12 +163,70 @@ Future<void> configureDependencies({
     );
   }
 
+  if (profileRepository != null) {
+    sl.registerSingleton<ProfileRepository>(profileRepository);
+  } else if (sl.isRegistered<SupabaseDbAdapter>()) {
+    sl.registerLazySingleton<ProfileRepository>(
+      () => ProfileRepositoryImpl(
+        ProfileRemoteDataSource(sl<SupabaseDbAdapter>()),
+      ),
+    );
+  }
+
+  if (conversationsRepository != null) {
+    sl.registerSingleton<ConversationsRepository>(conversationsRepository);
+  } else if (sl.isRegistered<SupabaseDbAdapter>()) {
+    sl.registerLazySingleton<ConversationsRepository>(
+      () => ConversationsRepositoryImpl(
+        ConversationsRemoteDataSource(sl<SupabaseDbAdapter>()),
+      ),
+    );
+  }
+
+  if (messagingRepository != null) {
+    sl.registerSingleton<MessagingRepository>(messagingRepository);
+  } else if (sl.isRegistered<SupabaseDbAdapter>()) {
+    sl.registerLazySingleton<MessagingRepository>(
+      () => MessagingRepositoryImpl(
+        MessagingRemoteDataSource(sl<SupabaseDbAdapter>()),
+      ),
+    );
+  }
+
   if (sl.isRegistered<AuthRepository>()) {
     sl.registerLazySingleton<AuthBloc>(
       () =>
           AuthBloc(repository: sl<AuthRepository>())
             ..add(const AuthSubscriptionRequested()),
       dispose: (bloc) => bloc.close(),
+    );
+  }
+
+  if (sl.isRegistered<ProfileRepository>()) {
+    sl
+      ..registerFactory<ProfileBloc>(
+        () => ProfileBloc(repository: sl<ProfileRepository>()),
+      )
+      ..registerFactory<ContactsBloc>(
+        () => ContactsBloc(profileRepository: sl<ProfileRepository>()),
+      );
+  }
+
+  if (sl.isRegistered<ConversationsRepository>()) {
+    sl.registerFactory<ConversationsBloc>(
+      () => ConversationsBloc(repository: sl<ConversationsRepository>()),
+    );
+  }
+
+  if (sl.isRegistered<MessagingRepository>()) {
+    sl.registerFactoryParam<MessagingBloc, String, String>(
+      (conversationId, currentUserId) => MessagingBloc(
+        repository: sl<MessagingRepository>(),
+        conversationId: conversationId,
+        currentUserId: currentUserId,
+        idGenerator: sl<IdGenerator>(),
+        clock: sl<Clock>(),
+      ),
     );
   }
 }

@@ -1,0 +1,52 @@
+import '../../../../core/networking/request_manager/request_result.dart';
+import '../../../../shared/models/paginated_result.dart';
+import '../../domain/entities/message.dart';
+import '../../domain/repositories/messaging_repository.dart';
+import '../datasources/messaging_remote_datasource.dart';
+
+final class MessagingRepositoryImpl implements MessagingRepository {
+  const MessagingRepositoryImpl(this._remote);
+
+  final MessagingRemoteDataSource _remote;
+
+  @override
+  Future<RequestResult<PaginatedResult<Message>>> fetchMessages({
+    required String conversationId,
+    required String currentUserId,
+    String? beforeIso,
+    int limit = 30,
+  }) => _remote.fetchMessages(
+    conversationId: conversationId,
+    currentUserId: currentUserId,
+    beforeIso: beforeIso,
+    limit: limit,
+  );
+
+  @override
+  Future<RequestResult<Message>> sendTextMessage({
+    required String conversationId,
+    required String senderId,
+    required String clientMessageId,
+    required String body,
+  }) => _remote.sendTextMessage(
+    conversationId: conversationId,
+    senderId: senderId,
+    clientMessageId: clientMessageId,
+    body: body,
+  );
+
+  @override
+  Future<RequestResult<void>> toggleReaction({
+    required String conversationId,
+    required String messageId,
+    required String userId,
+    required String emoji,
+    required bool add,
+  }) => _remote.toggleReaction(
+    conversationId: conversationId,
+    messageId: messageId,
+    userId: userId,
+    emoji: emoji,
+    add: add,
+  );
+}
