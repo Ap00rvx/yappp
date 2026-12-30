@@ -17,6 +17,7 @@ import '../../../auth/presentation/bloc/auth_state.dart';
 import '../../../contacts/domain/entities/friend_snapshot.dart';
 import '../../../contacts/domain/repositories/friends_repository.dart';
 import '../../../conversations/domain/entities/conversation.dart';
+import '../../../conversations/presentation/bloc/conversations_bloc.dart';
 import '../../../profile/domain/entities/user_profile.dart';
 import '../../domain/policies/membership_eligibility_policy.dart';
 import '../../domain/repositories/groups_repository.dart';
@@ -96,6 +97,12 @@ class _CreateCircleScreenState extends State<CreateCircleScreen> {
 
     switch (res) {
       case RequestSuccess<Conversation>(:final data):
+        final authState = context.read<AuthBloc>().state;
+        if (authState is AuthAuthenticated) {
+          context.read<ConversationsBloc>().add(
+            ConversationsLoadRequested(authState.user.id),
+          );
+        }
         context.pushReplacement(
           AppRoutes.conversationLocation(data.id),
           extra: data.displayTitle,

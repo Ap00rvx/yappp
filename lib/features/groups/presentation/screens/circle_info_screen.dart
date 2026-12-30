@@ -13,6 +13,7 @@ import '../../../auth/presentation/bloc/auth_bloc.dart';
 import '../../../auth/presentation/bloc/auth_state.dart';
 import '../../../contacts/domain/entities/friend_snapshot.dart';
 import '../../../contacts/domain/repositories/friends_repository.dart';
+import '../../../conversations/presentation/bloc/conversations_bloc.dart';
 import '../../../profile/domain/entities/user_profile.dart';
 import '../../domain/entities/circle_member.dart';
 import '../../domain/policies/membership_eligibility_policy.dart';
@@ -108,6 +109,11 @@ class _CircleInfoScreenState extends State<CircleInfoScreen> {
       );
       return;
     }
+    if (_currentUserId.isNotEmpty) {
+      context.read<ConversationsBloc>().add(
+        ConversationsLoadRequested(_currentUserId),
+      );
+    }
     await _load();
   }
 
@@ -124,6 +130,11 @@ class _CircleInfoScreenState extends State<CircleInfoScreen> {
         ),
       );
       return;
+    }
+    if (_currentUserId.isNotEmpty) {
+      context.read<ConversationsBloc>().add(
+        ConversationsLoadRequested(_currentUserId),
+      );
     }
     if (userId == _currentUserId) {
       Navigator.of(context).popUntil((route) => route.isFirst);

@@ -97,9 +97,7 @@ class _FeedScreenState extends State<FeedScreen> {
     ),
   ];
 
-  @override
-  void initState() {
-    super.initState();
+  void _refreshFeed() {
     context.read<PostsBloc>().add(const PostsLoadRequested());
     final authState = context.read<AuthBloc>().state;
     if (authState is AuthAuthenticated) {
@@ -107,6 +105,12 @@ class _FeedScreenState extends State<FeedScreen> {
         ContactsSearchRequested(query: '', excludeUserId: authState.user.id),
       );
     }
+  }
+
+  @override
+  void initState() {
+    super.initState();
+    _refreshFeed();
   }
 
   @override
@@ -342,8 +346,10 @@ class _FeedScreenState extends State<FeedScreen> {
                             icon: Icons.notifications_none_rounded,
                             iconColor: AppColors.primary,
                             tooltip: 'Activity',
-                            onPressed: () =>
-                                context.push(AppRoutes.notificationsPath),
+                            onPressed: () async {
+                              await context.push(AppRoutes.notificationsPath);
+                              if (mounted) _refreshFeed();
+                            },
                           ),
                           const SizedBox(width: 8),
                           _CircleIconButton(
@@ -807,8 +813,13 @@ class _VoicePostRow extends StatelessWidget {
   Widget build(BuildContext context) {
     final textTheme = Theme.of(context).textTheme;
     return GestureDetector(
-      onTap: () =>
-          context.push(AppRoutes.postDetailLocation(post.id), extra: post),
+      onTap: () async {
+        final postsBloc = context.read<PostsBloc>();
+        await context.push(AppRoutes.postDetailLocation(post.id), extra: post);
+        if (context.mounted) {
+          postsBloc.add(const PostsLoadRequested());
+        }
+      },
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -1071,8 +1082,13 @@ class _MomentCard extends StatelessWidget {
         post.authorAvatarUrl != null && post.authorAvatarUrl!.isNotEmpty;
 
     return GestureDetector(
-      onTap: () =>
-          context.push(AppRoutes.postDetailLocation(post.id), extra: post),
+      onTap: () async {
+        final postsBloc = context.read<PostsBloc>();
+        await context.push(AppRoutes.postDetailLocation(post.id), extra: post);
+        if (context.mounted) {
+          postsBloc.add(const PostsLoadRequested());
+        }
+      },
       child: ClipRRect(
         borderRadius: BorderRadius.circular(22),
         child: Stack(

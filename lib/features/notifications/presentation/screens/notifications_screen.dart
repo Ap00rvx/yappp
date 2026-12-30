@@ -13,6 +13,8 @@ import '../../../../shared/components/glass_surface.dart';
 import '../../../auth/presentation/bloc/auth_bloc.dart';
 import '../../../auth/presentation/bloc/auth_state.dart';
 import '../../../contacts/domain/repositories/friends_repository.dart';
+import '../../../contacts/presentation/bloc/contacts_bloc.dart';
+import '../../../conversations/presentation/bloc/conversations_bloc.dart';
 import '../../domain/entities/app_notification.dart';
 import '../bloc/notifications_bloc.dart';
 
@@ -58,6 +60,12 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
         context.read<NotificationsBloc>().add(
           NotificationMarkReadRequested(item.id),
         );
+        if (_userId != null) {
+          context.read<ContactsBloc>().add(
+            ContactsSearchRequested(query: '', excludeUserId: _userId!),
+          );
+          _reload();
+        }
         ScaffoldMessenger.of(context).showSnackBar(
           const SnackBar(content: Text('Friend request accepted.')),
         );
@@ -86,6 +94,10 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
     context.read<NotificationsBloc>().add(
       NotificationMarkReadRequested(item.id),
     );
+    context.read<ContactsBloc>().add(
+      ContactsSearchRequested(query: '', excludeUserId: me),
+    );
+    _reload();
   }
 
   @override
@@ -225,16 +237,27 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
                           Align(
                             alignment: Alignment.centerRight,
                             child: TextButton(
-                              onPressed: () {
-                                context.read<NotificationsBloc>().add(
+                              onPressed: () async {
+                                final notificationsBloc = context
+                                    .read<NotificationsBloc>();
+                                final conversationsBloc = context
+                                    .read<ConversationsBloc>();
+                                notificationsBloc.add(
                                   NotificationMarkReadRequested(item.id),
                                 );
-                                context.push(
+                                await context.push(
                                   AppRoutes.conversationLocation(
                                     item.conversationId!,
                                   ),
                                   extra: item.payload['title'] as String?,
                                 );
+                                if (!mounted) return;
+                                _reload();
+                                if (_userId != null) {
+                                  conversationsBloc.add(
+                                    ConversationsLoadRequested(_userId!),
+                                  );
+                                }
                               },
                               child: const Text('Open Circle'),
                             ),

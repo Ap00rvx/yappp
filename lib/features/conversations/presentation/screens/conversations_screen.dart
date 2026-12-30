@@ -77,9 +77,10 @@ class _ConversationsScreenState extends State<ConversationsScreen> {
                     ],
                   ),
                   FilledButton.tonalIcon(
-                    onPressed: () {
+                    onPressed: () async {
                       if (_tab == _InboxTab.circles) {
-                        context.push(AppRoutes.createCirclePath);
+                        await context.push(AppRoutes.createCirclePath);
+                        if (mounted) _reload();
                       } else {
                         widget.onStartNewChat?.call();
                       }
@@ -226,10 +227,15 @@ class _ConversationsScreenState extends State<ConversationsScreen> {
                             borderRadius: AppRadii.borderLg,
                             child: InkWell(
                               borderRadius: AppRadii.borderLg,
-                              onTap: () => context.push(
-                                AppRoutes.conversationLocation(conversation.id),
-                                extra: conversation.displayTitle,
-                              ),
+                              onTap: () async {
+                                await context.push(
+                                  AppRoutes.conversationLocation(
+                                    conversation.id,
+                                  ),
+                                  extra: conversation.displayTitle,
+                                );
+                                if (mounted) _reload();
+                              },
                               child: Padding(
                                 padding: const EdgeInsets.all(4),
                                 child: Row(
@@ -274,12 +280,15 @@ class _ConversationsScreenState extends State<ConversationsScreen> {
                                         ConversationType.group)
                                       IconButton(
                                         tooltip: 'Circle info',
-                                        onPressed: () => context.push(
-                                          AppRoutes.circleInfoLocation(
-                                            conversation.id,
-                                          ),
-                                          extra: conversation.displayTitle,
-                                        ),
+                                        onPressed: () async {
+                                          await context.push(
+                                            AppRoutes.circleInfoLocation(
+                                              conversation.id,
+                                            ),
+                                            extra: conversation.displayTitle,
+                                          );
+                                          if (mounted) _reload();
+                                        },
                                         icon: const Icon(
                                           Icons.info_outline_rounded,
                                           color: AppColors.primary,
