@@ -8,22 +8,35 @@ import 'package:flutter/services.dart';
 import '../app/app.dart';
 import '../core/logging/app_bloc_observer.dart';
 import '../core/logging/app_logger.dart';
+import '../core/storage/secure_storage.dart';
+import '../core/supabase/supabase_gateway.dart';
 import 'dependency_injection.dart';
 import 'environment.dart';
 
-/// Bootstraps bindings, environment, DI, logging, and global error handlers.
+/// Bootstraps bindings, environment, Supabase, DI, logging, and error hooks.
 Future<void> bootstrap() async {
   WidgetsFlutterBinding.ensureInitialized();
 
-  final environment = EnvironmentConfig.fromDefines();
+  final environment = EnvironmentConfig.fromDefines(requireBackendKeys: true);
+  final logger = AppLogger(minLevel: LogLevel.info);
+  final secureStorage = FlutterSecureStorageImpl();
 
-  await configureDependencies(environment: environment);
+  final supabaseGateway = await SupabaseGateway.initialize(
+    environment: environment,
+    secureStorage: secureStorage,
+    logger: logger,
+  );
 
-  final logger = sl<AppLogger>();
-  Bloc.observer = AppBlocObserver(logger);
+  await configureDependencies(
+    environment: environment,
+    secureStorage: secureStorage,
+    supabaseGateway: supabaseGateway,
+  );
+
+  Bloc.observer = AppBlocObserver(sl<AppLogger>());
 
   FlutterError.onError = (details) {
-    logger.error(
+    sl<AppLogger>().error(
       'Flutter framework error',
       tag: 'flutter',
       error: details.exception,
@@ -32,7 +45,7 @@ Future<void> bootstrap() async {
   };
 
   PlatformDispatcher.instance.onError = (error, stackTrace) {
-    logger.critical(
+    sl<AppLogger>().critical(
       'Uncaught platform error',
       tag: 'platform',
       error: error,
@@ -55,13 +68,10 @@ Future<void> bootstrap() async {
     ),
   );
 
-  logger.info(
+  sl<AppLogger>().info(
     'Bootstrapped yappp',
     tag: 'bootstrap',
-    data: {
-      'env': environment.environment.name,
-      'hasSupabaseConfig': environment.hasSupabaseConfig,
-    },
+    data: {'env': environment.environment.name},
   );
 
   runApp(const YapppApp());

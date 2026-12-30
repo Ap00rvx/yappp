@@ -19,29 +19,42 @@ enum AppEnvironment {
 
 /// Immutable environment configuration loaded via `--dart-define-from-file`.
 ///
-/// Never embed a Supabase `service_role` key here.
+/// Never embed a Supabase `service_role` or `sb_secret_...` key here.
 final class EnvironmentConfig {
   const EnvironmentConfig({
     this.environment = AppEnvironment.prod,
     required this.supabaseUrl,
-    required this.supabaseAnonKey,
+    required this.supabasePublishableKey,
+    this.authRedirectUrl = defaultAuthRedirectUrl,
     this.apiBaseUrl = '',
   });
+
+  static const String defaultAuthRedirectUrl =
+      'com.apurva.yapp.yappp://login-callback';
 
   /// Reads compile-time environment values (defaults to `prod`).
   ///
   /// When [requireBackendKeys] is `true`, throws [StateError] if
-  /// `SUPABASE_URL` or `SUPABASE_ANON_KEY` are missing.
+  /// `SUPABASE_URL` or `SUPABASE_PUBLISHABLE_KEY` are missing.
   factory EnvironmentConfig.fromDefines({bool requireBackendKeys = false}) {
     const rawEnv = String.fromEnvironment('APP_ENV', defaultValue: 'prod');
     const supabaseUrl = String.fromEnvironment('SUPABASE_URL');
-    const supabaseAnonKey = String.fromEnvironment('SUPABASE_ANON_KEY');
+    const supabasePublishableKey = String.fromEnvironment(
+      'SUPABASE_PUBLISHABLE_KEY',
+    );
+    const authRedirectUrl = String.fromEnvironment(
+      'AUTH_REDIRECT_URL',
+      defaultValue: defaultAuthRedirectUrl,
+    );
     const apiBaseUrl = String.fromEnvironment('API_BASE_URL');
 
     final config = EnvironmentConfig(
       environment: AppEnvironment.parse(rawEnv),
       supabaseUrl: supabaseUrl.trim(),
-      supabaseAnonKey: supabaseAnonKey.trim(),
+      supabasePublishableKey: supabasePublishableKey.trim(),
+      authRedirectUrl: authRedirectUrl.trim().isEmpty
+          ? defaultAuthRedirectUrl
+          : authRedirectUrl.trim(),
       apiBaseUrl: apiBaseUrl.trim(),
     );
 
@@ -54,16 +67,19 @@ final class EnvironmentConfig {
 
   final AppEnvironment environment;
   final String supabaseUrl;
-  final String supabaseAnonKey;
+  final String supabasePublishableKey;
+  final String authRedirectUrl;
   final String apiBaseUrl;
 
   bool get hasSupabaseConfig =>
-      supabaseUrl.isNotEmpty && supabaseAnonKey.isNotEmpty;
+      supabaseUrl.isNotEmpty && supabasePublishableKey.isNotEmpty;
 
   void validateForBackend() {
     final missing = <String>[];
     if (supabaseUrl.isEmpty) missing.add('SUPABASE_URL');
-    if (supabaseAnonKey.isEmpty) missing.add('SUPABASE_ANON_KEY');
+    if (supabasePublishableKey.isEmpty) {
+      missing.add('SUPABASE_PUBLISHABLE_KEY');
+    }
 
     if (missing.isNotEmpty) {
       throw StateError(

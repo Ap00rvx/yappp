@@ -1,0 +1,17 @@
+# Supabase local/project configuration reference for yappp.
+project_id = "zojmpkigbvltofbgxmlp"
+
+[api]
+enabled = true
+schemas = ["public", "storage"]
+extra_search_path = ["public", "extensions"]
+max_rows = 100
+
+[auth]
+enabled = true
+additional_redirect_urls = ["com.apurva.yapp.yappp://login-callback"]
+enable_signup = true
+
+[auth.email]
+enable_signup = true
+enable_confirmations = true

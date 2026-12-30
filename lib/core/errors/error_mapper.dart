@@ -7,7 +7,7 @@ import 'app_failure.dart';
 ///
 /// Phase 2 & 3 extend this with `DioException` and Supabase exception mappers
 /// without changing presentation or domain code.
-final class ErrorMapper {
+base class ErrorMapper {
   const ErrorMapper();
 
   AppFailure map(Object error, [StackTrace? stackTrace]) {

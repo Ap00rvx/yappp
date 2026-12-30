@@ -1,0 +1,2 @@
+-- Optional seed file for local Supabase CLI testing.
+-- Intentionally empty in production.

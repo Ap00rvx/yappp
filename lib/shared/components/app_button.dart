@@ -6,7 +6,7 @@ import '../../app/theme/app_spacing.dart';
 
 enum AppButtonVariant { primary, secondary, ghost }
 
-/// Primary reusable button with subtle press scale and glow treatment.
+/// Soft, tactile pill-rounded button matching the *Chat, Connect, Create* feel.
 class AppButton extends StatefulWidget {
   const AppButton({
     super.key,
@@ -42,31 +42,31 @@ class _AppButtonState extends State<AppButton> {
       AppButtonVariant.primary => BoxDecoration(
         gradient: _enabled ? AppColors.brandGradient : null,
         color: _enabled ? null : AppColors.surfaceOverlay,
-        borderRadius: AppRadii.borderMd,
+        borderRadius: AppRadii.borderPill,
         boxShadow: _enabled
             ? [
                 BoxShadow(
-                  color: AppColors.primary.withValues(alpha: 0.35),
-                  blurRadius: 20,
+                  color: AppColors.primary.withValues(alpha: 0.25),
+                  blurRadius: 24,
                   spreadRadius: -6,
-                  offset: const Offset(0, 8),
+                  offset: const Offset(0, 10),
                 ),
               ]
             : null,
       ),
       AppButtonVariant.secondary => BoxDecoration(
-        color: AppColors.surfaceElevated,
-        borderRadius: AppRadii.borderMd,
+        color: AppColors.surfaceElevated.withValues(alpha: 0.85),
+        borderRadius: AppRadii.borderPill,
         border: Border.all(color: AppColors.borderStrong),
       ),
       AppButtonVariant.ghost => const BoxDecoration(
-        borderRadius: AppRadii.borderMd,
+        borderRadius: AppRadii.borderPill,
       ),
     };
 
     final foreground = switch (widget.variant) {
       AppButtonVariant.primary =>
-        _enabled ? AppColors.textPrimary : AppColors.textMuted,
+        _enabled ? AppColors.primaryInk : AppColors.textMuted,
       AppButtonVariant.secondary => AppColors.textPrimary,
       AppButtonVariant.ghost => AppColors.primaryBright,
     };
@@ -84,16 +84,17 @@ class _AppButtonState extends State<AppButton> {
             mainAxisSize: widget.expand ? MainAxisSize.max : MainAxisSize.min,
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
-              if (widget.icon != null) ...[
-                Icon(widget.icon, size: 18, color: foreground),
-                const SizedBox(width: AppSpacing.xs),
-              ],
               Text(
                 widget.label,
-                style: Theme.of(
-                  context,
-                ).textTheme.labelLarge?.copyWith(color: foreground),
+                style: Theme.of(context).textTheme.labelLarge?.copyWith(
+                  color: foreground,
+                  fontWeight: FontWeight.w700,
+                ),
               ),
+              if (widget.icon != null) ...[
+                const SizedBox(width: AppSpacing.xs),
+                Icon(widget.icon, size: 18, color: foreground),
+              ],
             ],
           );
 
@@ -111,9 +112,9 @@ class _AppButtonState extends State<AppButton> {
             decoration: decoration,
             child: InkWell(
               onTap: _enabled ? widget.onPressed : null,
-              borderRadius: AppRadii.borderMd,
+              borderRadius: AppRadii.borderPill,
               child: Container(
-                constraints: const BoxConstraints(minHeight: 48),
+                constraints: const BoxConstraints(minHeight: 52),
                 width: widget.expand ? double.infinity : null,
                 padding: const EdgeInsets.symmetric(
                   horizontal: AppSpacing.lg,

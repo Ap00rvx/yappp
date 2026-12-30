@@ -3,15 +3,15 @@ import 'package:flutter/material.dart';
 import '../../app/theme/app_colors.dart';
 import '../../app/theme/app_spacing.dart';
 
-/// Layered dark container with subtle border and optional glow accent.
+/// Soft translucent surface with airy 24px corners and delicate hairline border.
 /// Avoids stacked `BackdropFilter` blurs for smooth mid-range Android FPS.
 class GlassSurface extends StatelessWidget {
   const GlassSurface({
     super.key,
     required this.child,
-    this.padding = const EdgeInsets.all(AppSpacing.md),
-    this.borderRadius = AppRadii.borderLg,
-    this.backgroundColor = AppColors.surfaceElevated,
+    this.padding = const EdgeInsets.all(AppSpacing.lg),
+    this.borderRadius = AppRadii.borderXl,
+    this.backgroundColor = AppColors.surfaceGlass,
     this.borderColor = AppColors.borderSubtle,
     this.glowColor,
   });
@@ -34,10 +34,10 @@ class GlassSurface extends StatelessWidget {
             ? null
             : [
                 BoxShadow(
-                  color: glowColor!.withValues(alpha: 0.22),
-                  blurRadius: 28,
-                  spreadRadius: -8,
-                  offset: const Offset(0, 8),
+                  color: glowColor!.withValues(alpha: 0.16),
+                  blurRadius: 34,
+                  spreadRadius: -10,
+                  offset: const Offset(0, 12),
                 ),
               ],
       ),

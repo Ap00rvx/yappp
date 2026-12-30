@@ -19,17 +19,21 @@ void main() {
       final config = EnvironmentConfig.fromDefines();
       expect(config.environment, AppEnvironment.prod);
       expect(config.environment.isProd, isTrue);
+      expect(config.authRedirectUrl, EnvironmentConfig.defaultAuthRedirectUrl);
     });
 
     test('validateForBackend throws StateError when keys are missing', () {
-      const config = EnvironmentConfig(supabaseUrl: '', supabaseAnonKey: '');
+      const config = EnvironmentConfig(
+        supabaseUrl: '',
+        supabasePublishableKey: '',
+      );
       expect(config.validateForBackend, throwsStateError);
     });
 
     test('validateForBackend throws FormatException on invalid URL', () {
       const config = EnvironmentConfig(
         supabaseUrl: 'not-a-url',
-        supabaseAnonKey: 'anon-key',
+        supabasePublishableKey: 'sb_publishable_test',
       );
       expect(config.validateForBackend, throwsFormatException);
     });
@@ -37,7 +41,7 @@ void main() {
     test('validateForBackend succeeds for valid prod config', () {
       const config = EnvironmentConfig(
         supabaseUrl: 'https://example.supabase.co',
-        supabaseAnonKey: 'anon-key',
+        supabasePublishableKey: 'sb_publishable_test',
       );
       expect(config.hasSupabaseConfig, isTrue);
       expect(config.validateForBackend, returnsNormally);

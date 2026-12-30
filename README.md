@@ -2,7 +2,7 @@
 
 A dark-first, expressive social messaging platform built with **Flutter**, **BLoC**, and **Supabase**.
 
-> **Status:** Phase 1 — Foundation complete. See [docs/architecture.md](docs/architecture.md) for the full architecture proposal, Mermaid diagrams, central `RequestManager` design, database schema, and roadmap.
+> **Status:** Phase 3 — Backend foundation complete. See [docs/architecture.md](docs/architecture.md) for the full architecture proposal, Mermaid diagrams, central `RequestManager` design, database schema, and roadmap.
 
 ## Tech Stack
 
@@ -68,7 +68,7 @@ Currently only the `prod` environment is configured.
 Copy-Item env/prod.example.json env/prod.json
 ```
 
-Fill in `SUPABASE_URL` and `SUPABASE_ANON_KEY` in `env/prod.json`.
+Fill in `SUPABASE_URL` and `SUPABASE_PUBLISHABLE_KEY` in `env/prod.json`.
 
 > **Security:** Never commit `env/prod.json` and never include a Supabase `service_role` key in the Flutter client.
 
@@ -90,8 +90,8 @@ flutter test
 ## Roadmap
 
 - [x] **Phase 1 — Foundation:** Project structure, lints, `prod` env config, dark-first theme, shared components, `AppLogger` + redaction, `AppFailure` hierarchy, `get_it` DI, `AppBlocObserver`, `GoRouter`, smoke & unit tests.
-- [ ] **Phase 2 — Networking infrastructure:** `RequestManager`, `PriorityRequestQueue`, `RetryEngine`, `Deduplicator`, `ConnectivityMonitor`, cancellation, metrics.
-- [ ] **Phase 3 — Backend foundation:** Supabase schema & RLS migrations, `SupabaseGateway`, secure session storage, `AuthBloc`, Edge Functions scaffolding.
+- [x] **Phase 2 — Networking infrastructure:** `RequestManager`, `PriorityRequestQueue`, `RetryEngine`, `Deduplicator`, `ConnectivityMonitor`, cancellation, metrics.
+- [x] **Phase 3 — Backend foundation:** Supabase SQL migrations (`0001`–`0003`), RLS policies, Storage & Realtime publication, `SupabaseGateway`, secure session storage, Supabase adapters, `AuthBloc`, dark-first `AuthScreen`, GoRouter redirects, Android deep-link filter, Edge Function scaffolds.
 - [ ] **Phase 4 — Core social application:** Drift DB, onboarding, profile, contacts, conversations, 1:1 messaging, media attachments, reactions.
 - [ ] **Phase 5 — Realtime & offline:** `RealtimeManager`, typing indicators, presence, read receipts, offline outbox queue, reconciliation.
 - [ ] **Phase 6 — Polish & production readiness:** Animations, performance tuning, push notifications, crash reporting, accessibility, security review, release build.
