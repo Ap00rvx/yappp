@@ -2,7 +2,7 @@
 
 A dark-first, expressive social messaging platform built with **Flutter**, **BLoC**, and **Supabase**.
 
-> **Status:** Phase 3 — Backend foundation complete. See [docs/architecture.md](docs/architecture.md) for the full architecture proposal, Mermaid diagrams, central `RequestManager` design, database schema, and roadmap.
+> **Status:** All 6 foundation & platform phases complete. See [docs/architecture.md](docs/architecture.md) and [docs/release_checklist.md](docs/release_checklist.md).
 
 ## Tech Stack
 
@@ -92,6 +92,6 @@ flutter test
 - [x] **Phase 1 — Foundation:** Project structure, lints, `prod` env config, dark-first theme, shared components, `AppLogger` + redaction, `AppFailure` hierarchy, `get_it` DI, `AppBlocObserver`, `GoRouter`, smoke & unit tests.
 - [x] **Phase 2 — Networking infrastructure:** `RequestManager`, `PriorityRequestQueue`, `RetryEngine`, `Deduplicator`, `ConnectivityMonitor`, cancellation, metrics.
 - [x] **Phase 3 — Backend foundation:** Supabase SQL migrations (`0001`–`0003`), RLS policies, Storage & Realtime publication, `SupabaseGateway`, secure session storage, Supabase adapters, `AuthBloc`, dark-first `AuthScreen`, GoRouter redirects, Android deep-link filter, Edge Function scaffolds.
-- [ ] **Phase 4 — Core social application:** Drift DB, onboarding, profile, contacts, conversations, 1:1 messaging, media attachments, reactions.
-- [ ] **Phase 5 — Realtime & offline:** `RealtimeManager`, typing indicators, presence, read receipts, offline outbox queue, reconciliation.
-- [ ] **Phase 6 — Polish & production readiness:** Animations, performance tuning, push notifications, crash reporting, accessibility, security review, release build.
+- [x] **Phase 4 — Core social application:** Profile, contacts discovery, conversations, 1:1 messaging with optimistic UI & reactions, calm pill navigation shell (**Chat**, **Connect**, **You**).
+- [x] **Phase 5 — Realtime & offline:** `RealtimeManager` (ref-counted channels, throttled typing broadcast, reconnect catch-up), `ConflictResolver`, `OutboxStore`, and `SyncEngine`.
+- [x] **Phase 6 — Polish & production readiness:** Connectivity banner, Settings screen, `NotificationService` boundary, accessibility semantics, Android ProGuard rules, and [release checklist](docs/release_checklist.md).

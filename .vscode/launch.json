@@ -1,56 +1,56 @@
-    {
-        "version": "0.2.0",
-        "configurations": [
-            {
-                "name": "yappp (Debug)",
-                "request": "launch",
-                "type": "dart",
-                "program": "lib/main.dart",
-                "flutterMode": "debug",
-                "toolArgs": [
-                    // "--dart-define=ENV=dev"
-                ],
-                "presentation": {
-                    "group": "Flutter",
-                    "order": 1
-                }
-            },
-            {
-                "name": "yappp (Profile)",
-                "request": "launch",
-                "type": "dart",
-                "program": "lib/main.dart",
-                "flutterMode": "profile",
-                "toolArgs": [
-                    // "--dart-define=ENV=staging"
-                ],
-                "presentation": {
-                    "group": "Flutter",
-                    "order": 2
-                }
-            },
-            {
-                "name": "yappp (Release)",
-                "request": "launch",
-                "type": "dart",
-                "program": "lib/main.dart",
-                "flutterMode": "release",
-                "toolArgs": [
-                    // "--dart-define=ENV=prod"
-                ],
-                "presentation": {
-                    "group": "Flutter",
-                    "order": 3
-                }
-            },
-            {
-                "name": "yappp (Attach)",
-                "request": "attach",
-                "type": "dart",
-                "presentation": {
-                    "group": "Flutter",
-                    "order": 4
-                }
+{
+    "version": "0.2.0",
+    "configurations": [
+        {
+            "name": "yappp (Debug)",
+            "request": "launch",
+            "type": "dart",
+            "program": "lib/main.dart",
+            "flutterMode": "debug",
+            "toolArgs": [
+                "--dart-define-from-file=env/prod.json"
+            ],
+            "presentation": {
+                "group": "Flutter",
+                "order": 1
             }
-        ]
-    }
+        },
+        {
+            "name": "yappp (Profile)",
+            "request": "launch",
+            "type": "dart",
+            "program": "lib/main.dart",
+            "flutterMode": "profile",
+            "toolArgs": [
+                "--dart-define-from-file=env/prod.json"
+            ],
+            "presentation": {
+                "group": "Flutter",
+                "order": 2
+            }
+        },
+        {
+            "name": "yappp (Release)",
+            "request": "launch",
+            "type": "dart",
+            "program": "lib/main.dart",
+            "flutterMode": "release",
+            "toolArgs": [
+                "--dart-define-from-file=env/prod.json"
+            ],
+            "presentation": {
+                "group": "Flutter",
+                "order": 3
+            }
+        },
+        {
+            "name": "yappp (Attach)",
+            "request": "attach",
+            "type": "dart",
+            "presentation": {
+                "group": "Flutter",
+                "order": 4
+            }
+        }
+    ]
+}

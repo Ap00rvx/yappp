@@ -1,12 +1,18 @@
+import 'dart:async';
+
 import 'package:bloc/bloc.dart';
 import 'package:bloc_concurrency/bloc_concurrency.dart';
 import 'package:equatable/equatable.dart';
 
 import '../../../../core/errors/app_failure.dart';
 import '../../../../core/networking/request_manager/request_result.dart';
+import '../../../../core/realtime/realtime_events.dart';
+import '../../../../core/realtime/realtime_manager.dart';
+import '../../../../core/sync/conflict_resolver.dart';
 import '../../../../core/utils/clock.dart';
 import '../../../../core/utils/id_generator.dart';
 import '../../../../shared/enums/message_status.dart';
+import '../../data/models/message_dto.dart';
 import '../../domain/entities/message.dart';
 import '../../domain/repositories/messaging_repository.dart';
 
@@ -50,9 +56,26 @@ final class MessageReactionToggled extends MessagingEvent {
   List<Object?> get props => [messageId, emoji];
 }
 
+final class MessagingTypingChanged extends MessagingEvent {
+  const MessagingTypingChanged(this.isTyping);
+  final bool isTyping;
+
+  @override
+  List<Object?> get props => [isTyping];
+}
+
+final class _RealtimeEventReceived extends MessagingEvent {
+  const _RealtimeEventReceived(this.event);
+  final RealtimeEvent event;
+
+  @override
+  List<Object?> get props => [event];
+}
+
 final class MessagingState extends Equatable {
   const MessagingState({
     this.messages = const <Message>[],
+    this.typingUserIds = const <String>{},
     this.isLoading = false,
     this.isLoadingMore = false,
     this.hasMore = false,
@@ -62,14 +85,18 @@ final class MessagingState extends Equatable {
 
   /// Ordered newest-first for reversed chat `ListView`.
   final List<Message> messages;
+  final Set<String> typingUserIds;
   final bool isLoading;
   final bool isLoadingMore;
   final bool hasMore;
   final String? nextCursor;
   final AppFailure? failure;
 
+  bool get someoneIsTyping => typingUserIds.isNotEmpty;
+
   MessagingState copyWith({
     List<Message>? messages,
+    Set<String>? typingUserIds,
     bool? isLoading,
     bool? isLoadingMore,
     bool? hasMore,
@@ -79,6 +106,7 @@ final class MessagingState extends Equatable {
   }) {
     return MessagingState(
       messages: messages ?? this.messages,
+      typingUserIds: typingUserIds ?? this.typingUserIds,
       isLoading: isLoading ?? this.isLoading,
       isLoadingMore: isLoadingMore ?? this.isLoadingMore,
       hasMore: hasMore ?? this.hasMore,
@@ -90,6 +118,7 @@ final class MessagingState extends Equatable {
   @override
   List<Object?> get props => [
     messages,
+    typingUserIds,
     isLoading,
     isLoadingMore,
     hasMore,
@@ -99,7 +128,7 @@ final class MessagingState extends Equatable {
 }
 
 /// Per-conversation BLoC with optimistic sending, `sequential()` write order,
-/// idempotent retries, and reaction toggles.
+/// idempotent retries, reaction toggles, and ref-counted Realtime updates.
 final class MessagingBloc extends Bloc<MessagingEvent, MessagingState> {
   MessagingBloc({
     required MessagingRepository repository,
@@ -107,16 +136,26 @@ final class MessagingBloc extends Bloc<MessagingEvent, MessagingState> {
     required String currentUserId,
     required IdGenerator idGenerator,
     Clock clock = const SystemClock(),
+    RealtimeManager realtimeManager = const NoOpRealtimeManager(),
+    ConflictResolver conflictResolver = const ConflictResolver(),
   }) : _repository = repository,
        _conversationId = conversationId,
        _currentUserId = currentUserId,
        _idGenerator = idGenerator,
        _clock = clock,
+       _realtimeManager = realtimeManager,
+       _conflictResolver = conflictResolver,
        super(const MessagingState()) {
     on<MessagesLoadRequested>(_onLoad, transformer: restartable());
     on<MessageSendRequested>(_onSend, transformer: sequential());
     on<MessageRetryRequested>(_onRetry, transformer: sequential());
     on<MessageReactionToggled>(_onToggleReaction, transformer: sequential());
+    on<MessagingTypingChanged>(_onLocalTypingChanged);
+    on<_RealtimeEventReceived>(_onRealtimeEvent);
+
+    _realtimeSub = _realtimeManager
+        .watchConversation(_conversationId)
+        .listen((event) => add(_RealtimeEventReceived(event)));
   }
 
   final MessagingRepository _repository;
@@ -124,6 +163,11 @@ final class MessagingBloc extends Bloc<MessagingEvent, MessagingState> {
   final String _currentUserId;
   final IdGenerator _idGenerator;
   final Clock _clock;
+  final RealtimeManager _realtimeManager;
+  final ConflictResolver _conflictResolver;
+
+  StreamSubscription<RealtimeEvent>? _realtimeSub;
+  final Map<String, Timer> _typingExpiryTimers = <String, Timer>{};
 
   Future<void> _onLoad(
     MessagesLoadRequested event,
@@ -176,6 +220,14 @@ final class MessagingBloc extends Bloc<MessagingEvent, MessagingState> {
   ) async {
     final text = event.body.trim();
     if (text.isEmpty) return;
+
+    unawaited(
+      _realtimeManager.sendTyping(
+        conversationId: _conversationId,
+        userId: _currentUserId,
+        isTyping: false,
+      ),
+    );
 
     final clientId = _idGenerator.nextId();
     final optimistic = Message(
@@ -235,7 +287,10 @@ final class MessagingBloc extends Bloc<MessagingEvent, MessagingState> {
     final updated = List<Message>.of(state.messages);
     switch (result) {
       case RequestSuccess(:final data):
-        updated[idx] = data.copyWith(status: MessageStatus.sent);
+        updated[idx] = _conflictResolver.resolveMessage(
+          local: updated[idx],
+          incoming: data.copyWith(status: MessageStatus.sent),
+        );
         emit(state.copyWith(messages: updated));
       case RequestFailure(:final failure):
         updated[idx] = updated[idx].copyWith(status: MessageStatus.failed);
@@ -284,9 +339,83 @@ final class MessagingBloc extends Bloc<MessagingEvent, MessagingState> {
     );
 
     if (result is RequestFailure<void>) {
-      // Revert optimistic reaction on failure.
       final revertList = List<Message>.of(state.messages)..[idx] = original;
       emit(state.copyWith(messages: revertList, failure: result.failure));
     }
+  }
+
+  Future<void> _onLocalTypingChanged(
+    MessagingTypingChanged event,
+    Emitter<MessagingState> emit,
+  ) async {
+    await _realtimeManager.sendTyping(
+      conversationId: _conversationId,
+      userId: _currentUserId,
+      isTyping: event.isTyping,
+    );
+  }
+
+  void _onRealtimeEvent(
+    _RealtimeEventReceived wrapper,
+    Emitter<MessagingState> emit,
+  ) {
+    switch (wrapper.event) {
+      case RealtimeMessageEvent(:final payload):
+        final incoming = MessageDto.fromJson(payload);
+        final idx = state.messages.indexWhere(
+          (m) =>
+              m.id == incoming.id ||
+              m.clientMessageId == incoming.clientMessageId,
+        );
+        final list = List<Message>.of(state.messages);
+        if (idx == -1) {
+          list.insert(0, incoming);
+        } else {
+          list[idx] = _conflictResolver.resolveMessage(
+            local: list[idx],
+            incoming: incoming,
+          );
+        }
+        emit(state.copyWith(messages: list));
+      case RealtimeTypingEvent(:final userId, :final isTyping):
+        if (userId == _currentUserId) return;
+        _typingExpiryTimers.remove(userId)?.cancel();
+        final next = Set<String>.of(state.typingUserIds);
+        if (isTyping) {
+          next.add(userId);
+          _typingExpiryTimers[userId] = Timer(const Duration(seconds: 4), () {
+            if (!isClosed) {
+              add(
+                _RealtimeEventReceived(
+                  RealtimeTypingEvent(
+                    conversationId: _conversationId,
+                    userId: userId,
+                    isTyping: false,
+                  ),
+                ),
+              );
+            }
+          });
+        } else {
+          next.remove(userId);
+        }
+        emit(state.copyWith(typingUserIds: next));
+      case RealtimeReconnectedEvent():
+        // Catch up any messages missed during the socket drop.
+        add(const MessagesLoadRequested());
+      case RealtimeReadReceiptEvent():
+        break;
+    }
+  }
+
+  @override
+  Future<void> close() async {
+    for (final timer in _typingExpiryTimers.values) {
+      timer.cancel();
+    }
+    _typingExpiryTimers.clear();
+    await _realtimeSub?.cancel();
+    await _realtimeManager.releaseConversation(_conversationId);
+    return super.close();
   }
 }

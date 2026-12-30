@@ -8,6 +8,7 @@ import '../../features/auth/presentation/screens/auth_screen.dart';
 import '../../features/messaging/presentation/bloc/messaging_bloc.dart';
 import '../../features/messaging/presentation/screens/chat_screen.dart';
 import '../../features/onboarding/presentation/screens/onboarding_screen.dart';
+import '../../features/settings/presentation/screens/settings_screen.dart';
 import '../shell/home_shell_screen.dart';
 import 'app_routes.dart';
 import 'go_router_refresh_stream.dart';
@@ -51,6 +52,11 @@ GoRouter createAppRouter({
         path: AppRoutes.authPath,
         name: AppRoutes.authName,
         builder: (context, state) => const AuthScreen(),
+      ),
+      GoRoute(
+        path: AppRoutes.settingsPath,
+        name: AppRoutes.settingsName,
+        builder: (context, state) => const SettingsScreen(),
       ),
       GoRoute(
         path: AppRoutes.conversationPath,

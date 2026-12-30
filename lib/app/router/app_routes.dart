@@ -14,6 +14,9 @@ final class AppRoutes {
   static const String conversationPath = '/conversations/:conversationId';
   static const String conversationName = 'conversation';
 
+  static const String settingsPath = '/settings';
+  static const String settingsName = 'settings';
+
   static String conversationLocation(String conversationId) =>
       '/conversations/$conversationId';
 }

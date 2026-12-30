@@ -162,56 +162,89 @@ class _ChatScreenState extends State<ChatScreen> {
               ),
               SafeArea(
                 top: false,
-                child: Padding(
-                  padding: const EdgeInsets.fromLTRB(
-                    AppSpacing.md,
-                    AppSpacing.xs,
-                    AppSpacing.md,
-                    AppSpacing.sm,
-                  ),
-                  child: Row(
-                    children: [
-                      Expanded(
-                        child: TextField(
-                          controller: _composerController,
-                          textInputAction: TextInputAction.send,
-                          onSubmitted: (_) => _send(),
-                          decoration: const InputDecoration(
-                            hintText: 'Write a note…',
-                            border: OutlineInputBorder(
-                              borderRadius: AppRadii.borderPill,
-                              borderSide: BorderSide(
-                                color: AppColors.borderSubtle,
-                              ),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    BlocBuilder<MessagingBloc, MessagingState>(
+                      buildWhen: (prev, next) =>
+                          prev.someoneIsTyping != next.someoneIsTyping,
+                      builder: (context, state) {
+                        if (!state.someoneIsTyping) {
+                          return const SizedBox.shrink();
+                        }
+                        return Padding(
+                          padding: const EdgeInsets.only(
+                            left: AppSpacing.lg,
+                            bottom: 4,
+                          ),
+                          child: Text(
+                            'Typing…',
+                            style: textTheme.labelSmall?.copyWith(
+                              color: AppColors.primaryBright,
                             ),
-                            enabledBorder: OutlineInputBorder(
-                              borderRadius: AppRadii.borderPill,
-                              borderSide: BorderSide(
-                                color: AppColors.borderSubtle,
-                              ),
-                            ),
-                            focusedBorder: OutlineInputBorder(
-                              borderRadius: AppRadii.borderPill,
-                              borderSide: BorderSide(
-                                color: AppColors.primaryBright,
-                                width: 1.4,
+                          ),
+                        );
+                      },
+                    ),
+                    Padding(
+                      padding: const EdgeInsets.fromLTRB(
+                        AppSpacing.md,
+                        AppSpacing.xs,
+                        AppSpacing.md,
+                        AppSpacing.sm,
+                      ),
+                      child: Row(
+                        children: [
+                          Expanded(
+                            child: TextField(
+                              controller: _composerController,
+                              textInputAction: TextInputAction.send,
+                              onChanged: (value) =>
+                                  context.read<MessagingBloc>().add(
+                                    MessagingTypingChanged(
+                                      value.trim().isNotEmpty,
+                                    ),
+                                  ),
+                              onSubmitted: (_) => _send(),
+                              decoration: const InputDecoration(
+                                hintText: 'Write a note…',
+                                border: OutlineInputBorder(
+                                  borderRadius: AppRadii.borderPill,
+                                  borderSide: BorderSide(
+                                    color: AppColors.borderSubtle,
+                                  ),
+                                ),
+                                enabledBorder: OutlineInputBorder(
+                                  borderRadius: AppRadii.borderPill,
+                                  borderSide: BorderSide(
+                                    color: AppColors.borderSubtle,
+                                  ),
+                                ),
+                                focusedBorder: OutlineInputBorder(
+                                  borderRadius: AppRadii.borderPill,
+                                  borderSide: BorderSide(
+                                    color: AppColors.primaryBright,
+                                    width: 1.4,
+                                  ),
+                                ),
                               ),
                             ),
                           ),
-                        ),
+                          const SizedBox(width: AppSpacing.xs),
+                          IconButton.filled(
+                            onPressed: _send,
+                            style: IconButton.styleFrom(
+                              backgroundColor: AppColors.primary,
+                              foregroundColor: AppColors.primaryInk,
+                              minimumSize: const Size(48, 48),
+                            ),
+                            icon: const Icon(Icons.arrow_upward_rounded),
+                          ),
+                        ],
                       ),
-                      const SizedBox(width: AppSpacing.xs),
-                      IconButton.filled(
-                        onPressed: _send,
-                        style: IconButton.styleFrom(
-                          backgroundColor: AppColors.primary,
-                          foregroundColor: AppColors.primaryInk,
-                          minimumSize: const Size(48, 48),
-                        ),
-                        icon: const Icon(Icons.arrow_upward_rounded),
-                      ),
-                    ],
-                  ),
+                    ),
+                  ],
                 ),
               ),
             ],

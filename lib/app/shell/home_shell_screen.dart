@@ -4,6 +4,8 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import '../../app/theme/app_colors.dart';
 import '../../app/theme/app_spacing.dart';
 import '../../bootstrap/dependency_injection.dart';
+import '../../core/networking/connectivity/connectivity_monitor.dart';
+import '../../core/widgets/connectivity_banner.dart';
 import '../../features/contacts/presentation/bloc/contacts_bloc.dart';
 import '../../features/contacts/presentation/screens/contacts_screen.dart';
 import '../../features/conversations/presentation/bloc/conversations_bloc.dart';
@@ -32,14 +34,24 @@ class _HomeShellScreenState extends State<HomeShellScreen> {
         BlocProvider<ProfileBloc>(create: (_) => sl<ProfileBloc>()),
       ],
       child: Scaffold(
-        body: IndexedStack(
-          index: _tabIndex,
+        body: Column(
           children: [
-            ConversationsScreen(
-              onStartNewChat: () => setState(() => _tabIndex = 1),
+            SafeArea(
+              bottom: false,
+              child: ConnectivityBanner(monitor: sl<ConnectivityMonitor>()),
             ),
-            const ContactsScreen(),
-            const ProfileScreen(),
+            Expanded(
+              child: IndexedStack(
+                index: _tabIndex,
+                children: [
+                  ConversationsScreen(
+                    onStartNewChat: () => setState(() => _tabIndex = 1),
+                  ),
+                  const ContactsScreen(),
+                  const ProfileScreen(),
+                ],
+              ),
+            ),
           ],
         ),
         bottomNavigationBar: SafeArea(

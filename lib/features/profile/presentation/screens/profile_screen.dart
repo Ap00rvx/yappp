@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:go_router/go_router.dart';
 
+import '../../../../app/router/app_routes.dart';
 import '../../../../app/theme/app_colors.dart';
 import '../../../../app/theme/app_spacing.dart';
 import '../../../../core/errors/failure_message_mapper.dart';
@@ -104,10 +106,36 @@ class _ProfileScreenState extends State<ProfileScreen> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text('Create & You', style: textTheme.displaySmall),
-                    Text(
-                      'Shape how your close circle sees you',
-                      style: textTheme.bodyMedium,
+                    Row(
+                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                      children: [
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                'Create & You',
+                                style: textTheme.displaySmall,
+                              ),
+                              Text(
+                                'Shape how your close circle sees you',
+                                style: textTheme.bodyMedium,
+                              ),
+                            ],
+                          ),
+                        ),
+                        IconButton.filledTonal(
+                          tooltip: 'Settings',
+                          onPressed: () => context.push(AppRoutes.settingsPath),
+                          style: IconButton.styleFrom(
+                            backgroundColor: AppColors.tertiary.withValues(
+                              alpha: 0.16,
+                            ),
+                            foregroundColor: AppColors.tertiary,
+                          ),
+                          icon: const Icon(Icons.settings_outlined),
+                        ),
+                      ],
                     ),
                     const SizedBox(height: AppSpacing.lg),
                     Center(

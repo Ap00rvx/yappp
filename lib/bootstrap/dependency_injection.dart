@@ -14,9 +14,12 @@ import '../core/networking/request_manager/request_adapter.dart';
 import '../core/networking/request_manager/request_manager_impl.dart';
 import '../core/networking/request_queue/priority_request_queue.dart';
 import '../core/networking/retry/retry_engine.dart';
+import '../core/realtime/realtime_manager.dart';
 import '../core/storage/secure_storage.dart';
 import '../core/supabase/supabase_error_mapper.dart';
 import '../core/supabase/supabase_gateway.dart';
+import '../core/sync/conflict_resolver.dart';
+import '../core/sync/outbox_store.dart';
 import '../core/utils/clock.dart';
 import '../core/utils/id_generator.dart';
 import '../features/auth/data/datasources/auth_remote_datasource.dart';
@@ -123,6 +126,13 @@ Future<void> configureDependencies({
 
   if (sl.isRegistered<SupabaseGateway>()) {
     sl
+      ..registerLazySingleton<RealtimeManager>(
+        () => SupabaseRealtimeManager(
+          gateway: sl<SupabaseGateway>(),
+          logger: sl<AppLogger>(),
+        ),
+        dispose: (manager) => manager.disposeAll(),
+      )
       ..registerLazySingleton<SupabaseDbAdapter>(
         () => SupabaseDbAdapter(
           gateway: sl<SupabaseGateway>(),
@@ -218,6 +228,10 @@ Future<void> configureDependencies({
     );
   }
 
+  sl
+    ..registerLazySingleton<ConflictResolver>(ConflictResolver.new)
+    ..registerLazySingleton<OutboxStore>(InMemoryOutboxStore.new);
+
   if (sl.isRegistered<MessagingRepository>()) {
     sl.registerFactoryParam<MessagingBloc, String, String>(
       (conversationId, currentUserId) => MessagingBloc(
@@ -226,6 +240,10 @@ Future<void> configureDependencies({
         currentUserId: currentUserId,
         idGenerator: sl<IdGenerator>(),
         clock: sl<Clock>(),
+        realtimeManager: sl.isRegistered<RealtimeManager>()
+            ? sl<RealtimeManager>()
+            : const NoOpRealtimeManager(),
+        conflictResolver: sl<ConflictResolver>(),
       ),
     );
   }
