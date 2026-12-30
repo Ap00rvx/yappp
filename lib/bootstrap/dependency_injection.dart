@@ -33,6 +33,7 @@ import '../features/conversations/data/repositories/conversations_repository_imp
 import '../features/conversations/domain/repositories/conversations_repository.dart';
 import '../features/conversations/presentation/bloc/conversations_bloc.dart';
 import '../features/media/data/media_service.dart';
+import '../features/media/data/voice_note_service.dart';
 import '../features/messaging/data/datasources/messaging_remote_datasource.dart';
 import '../features/messaging/data/repositories/messaging_repository_impl.dart';
 import '../features/messaging/domain/repositories/messaging_repository.dart';
@@ -169,6 +170,14 @@ Future<void> configureDependencies({
           idGenerator: sl<IdGenerator>(),
           logger: sl<AppLogger>(),
         ),
+      )
+      ..registerLazySingleton<VoiceNoteService>(
+        () => VoiceNoteService(
+          storageAdapter: sl<SupabaseStorageAdapter>(),
+          idGenerator: sl<IdGenerator>(),
+          logger: sl<AppLogger>(),
+        ),
+        dispose: (service) => service.dispose(),
       );
   }
 

@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
@@ -10,10 +12,12 @@ import '../../../../bootstrap/dependency_injection.dart';
 import '../../../../core/errors/failure_message_mapper.dart';
 import '../../../../core/networking/request_manager/request_result.dart';
 import '../../../../shared/components/app_avatar.dart';
+import '../../../../shared/components/voice_note_player.dart';
 import '../../../auth/presentation/bloc/auth_bloc.dart';
 import '../../../auth/presentation/bloc/auth_state.dart';
 import '../../../contacts/presentation/bloc/contacts_bloc.dart';
 import '../../../media/data/media_service.dart';
+import '../../../media/data/voice_note_service.dart';
 import '../../../profile/domain/entities/user_profile.dart';
 import '../../domain/entities/post.dart';
 import '../bloc/posts_bloc.dart';
@@ -43,7 +47,11 @@ class _FeedScreenState extends State<FeedScreen> {
   int _toneIndex = 0;
   bool _isPlayingSample = false;
   bool _isUploadingImage = false;
+  bool _isRecording = false;
+  int _recordSeconds = 0;
+  Timer? _recordTimer;
   PickedMedia? _selectedMedia;
+  RecordedVoiceNote? _recordedVoice;
 
   static final List<Post> _seedMoments = [
     Post(
@@ -101,8 +109,46 @@ class _FeedScreenState extends State<FeedScreen> {
 
   @override
   void dispose() {
+    _recordTimer?.cancel();
     _composerController.dispose();
     super.dispose();
+  }
+
+  Future<void> _toggleRecording() async {
+    if (!sl.isRegistered<VoiceNoteService>()) return;
+    final voice = sl<VoiceNoteService>();
+
+    if (_isRecording) {
+      _recordTimer?.cancel();
+      final note = await voice.stopRecording();
+      if (!mounted) return;
+      setState(() {
+        _isRecording = false;
+        _recordedVoice = note;
+      });
+      return;
+    }
+
+    final started = await voice.startRecording();
+    if (!mounted) return;
+    if (!started) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Microphone permission is required.')),
+      );
+      return;
+    }
+
+    setState(() {
+      _isRecording = true;
+      _recordSeconds = 0;
+      _recordedVoice = null;
+    });
+    _recordTimer?.cancel();
+    _recordTimer = Timer.periodic(const Duration(seconds: 1), (_) {
+      if (mounted) {
+        setState(() => _recordSeconds++);
+      }
+    });
   }
 
   void _cycleTone() {
@@ -119,7 +165,8 @@ class _FeedScreenState extends State<FeedScreen> {
 
   Future<void> _publishPost() async {
     final text = _composerController.text.trim();
-    if (text.isEmpty || _isUploadingImage) return;
+    final voiceNote = _recordedVoice;
+    if ((text.isEmpty && voiceNote == null) || _isUploadingImage) return;
 
     final authState = context.read<AuthBloc>().state;
     final user = authState is AuthAuthenticated ? authState.user : null;
@@ -150,23 +197,53 @@ class _FeedScreenState extends State<FeedScreen> {
       }
     }
 
+    String? audioUrl;
+    if (voiceNote != null && sl.isRegistered<VoiceNoteService>()) {
+      setState(() => _isUploadingImage = true);
+      final upload = await sl<VoiceNoteService>().uploadPostVoiceNote(
+        userId: user.id,
+        note: voiceNote,
+      );
+      if (!mounted) return;
+      setState(() => _isUploadingImage = false);
+      switch (upload) {
+        case RequestSuccess(:final data):
+          audioUrl = data;
+        case RequestFailure(:final failure):
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(
+              content: Text(FailureMessageMapper.toUserMessage(failure)),
+            ),
+          );
+          return;
+        case RequestCancelled():
+          return;
+      }
+    }
+
     final name = user.displayName?.trim().isNotEmpty == true
         ? user.displayName!.trim()
         : user.email.split('@').first;
+    final finalBody = text.isNotEmpty ? text : 'Voice note';
 
     context.read<PostsBloc>().add(
       PostCreateRequested(
         authorId: user.id,
         authorName: name,
         authorHandle: '@${user.email.split('@').first}',
-        body: text,
-        tone: _tones[_toneIndex],
-        mediaType: imageUrl != null ? 'image' : 'text',
+        body: finalBody,
+        tone: audioUrl != null ? 'Voice' : _tones[_toneIndex],
+        mediaType: audioUrl != null
+            ? 'voice'
+            : (imageUrl != null ? 'image' : 'text'),
         imageUrl: imageUrl,
+        audioUrl: audioUrl,
+        durationSeconds: voiceNote?.durationSeconds,
       ),
     );
     _composerController.clear();
     _selectedMedia = null;
+    _recordedVoice = null;
     widget.composerFocusNode.unfocus();
     setState(() {});
   }
@@ -176,7 +253,8 @@ class _FeedScreenState extends State<FeedScreen> {
     final textTheme = Theme.of(context).textTheme;
     final authState = context.watch<AuthBloc>().state;
     final user = authState is AuthAuthenticated ? authState.user : null;
-    final hasText = _composerController.text.trim().isNotEmpty;
+    final hasContent =
+        _composerController.text.trim().isNotEmpty || _recordedVoice != null;
 
     return DecoratedBox(
       decoration: const BoxDecoration(gradient: AppColors.canvasGradient),
@@ -376,6 +454,47 @@ class _FeedScreenState extends State<FeedScreen> {
                               ],
                             ),
                           ],
+                          if (_isRecording) ...[
+                            const SizedBox(height: AppSpacing.xs),
+                            Container(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 12,
+                                vertical: 8,
+                              ),
+                              decoration: const BoxDecoration(
+                                color: AppColors.primarySoft,
+                                borderRadius: AppRadii.borderPill,
+                              ),
+                              child: Row(
+                                children: [
+                                  const Icon(
+                                    Icons.graphic_eq_rounded,
+                                    color: AppColors.danger,
+                                    size: 18,
+                                  ),
+                                  const SizedBox(width: 8),
+                                  Text(
+                                    'Recording… 0:${_recordSeconds.toString().padLeft(2, '0')}',
+                                    style: textTheme.labelLarge?.copyWith(
+                                      color: AppColors.textPrimary,
+                                      fontSize: 13,
+                                    ),
+                                  ),
+                                  const Spacer(),
+                                  TextButton(
+                                    onPressed: _toggleRecording,
+                                    child: const Text('Stop'),
+                                  ),
+                                ],
+                              ),
+                            ),
+                          ] else if (_recordedVoice != null) ...[
+                            const SizedBox(height: AppSpacing.xs),
+                            VoiceNotePlayer(
+                              bytes: _recordedVoice!.bytes,
+                              durationSeconds: _recordedVoice!.durationSeconds,
+                            ),
+                          ],
                           const SizedBox(height: AppSpacing.xs),
                           Row(
                             children: [
@@ -424,6 +543,22 @@ class _FeedScreenState extends State<FeedScreen> {
                               ),
                               IconButton(
                                 visualDensity: VisualDensity.compact,
+                                tooltip: _isRecording
+                                    ? 'Stop recording'
+                                    : 'Record voice note',
+                                onPressed: _toggleRecording,
+                                icon: Icon(
+                                  _isRecording
+                                      ? Icons.stop_circle_outlined
+                                      : Icons.mic_none_rounded,
+                                  color: _isRecording
+                                      ? AppColors.danger
+                                      : AppColors.primary,
+                                  size: 21,
+                                ),
+                              ),
+                              IconButton(
+                                visualDensity: VisualDensity.compact,
                                 tooltip: 'Take photo',
                                 onPressed: () => _pickMedia(ImageSource.camera),
                                 icon: const Icon(
@@ -432,7 +567,7 @@ class _FeedScreenState extends State<FeedScreen> {
                                   size: 20,
                                 ),
                               ),
-                              if (hasText) ...[
+                              if (hasContent) ...[
                                 const SizedBox(width: 4),
                                 FilledButton(
                                   onPressed: _isUploadingImage

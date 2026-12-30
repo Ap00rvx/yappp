@@ -4,6 +4,7 @@ import '../../../../app/theme/app_colors.dart';
 import '../../../../app/theme/app_spacing.dart';
 import '../../../../shared/components/app_avatar.dart';
 import '../../../../shared/components/glass_surface.dart';
+import '../../../../shared/components/voice_note_player.dart';
 import '../../domain/entities/post.dart';
 
 /// Calm, minimal post detail view showing only the author and full post
@@ -129,6 +130,14 @@ class PostDetailScreen extends StatelessWidget {
                             fontWeight: FontWeight.w800,
                             height: 1.2,
                           ),
+                        ),
+                      ],
+                      if (post.audioUrl != null &&
+                          post.audioUrl!.isNotEmpty) ...[
+                        const SizedBox(height: AppSpacing.md),
+                        VoiceNotePlayer(
+                          audioUrl: post.audioUrl,
+                          durationSeconds: post.durationSeconds ?? 0,
                         ),
                       ],
                       const SizedBox(height: AppSpacing.sm),

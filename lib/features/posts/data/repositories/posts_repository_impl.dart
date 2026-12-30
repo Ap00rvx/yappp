@@ -21,6 +21,8 @@ final class PostsRepositoryImpl implements PostsRepository {
     required String tone,
     String mediaType = 'text',
     String? imageUrl,
+    String? audioUrl,
+    int? durationSeconds,
     int cardColorIndex = 0,
   }) => _remote.createPost(
     authorId: authorId,
@@ -31,6 +33,8 @@ final class PostsRepositoryImpl implements PostsRepository {
     tone: tone,
     mediaType: mediaType,
     imageUrl: imageUrl,
+    audioUrl: audioUrl,
+    durationSeconds: durationSeconds,
     cardColorIndex: cardColorIndex,
   );
 }
