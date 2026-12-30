@@ -17,6 +17,11 @@ final class AppRoutes {
   static const String settingsPath = '/settings';
   static const String settingsName = 'settings';
 
+  static const String postDetailPath = '/posts/:postId';
+  static const String postDetailName = 'postDetail';
+
+  static String postDetailLocation(String postId) => '/posts/$postId';
+
   static String conversationLocation(String conversationId) =>
       '/conversations/$conversationId';
 }

@@ -8,6 +8,8 @@ import '../../features/auth/presentation/screens/auth_screen.dart';
 import '../../features/messaging/presentation/bloc/messaging_bloc.dart';
 import '../../features/messaging/presentation/screens/chat_screen.dart';
 import '../../features/onboarding/presentation/screens/onboarding_screen.dart';
+import '../../features/posts/domain/entities/post.dart';
+import '../../features/posts/presentation/screens/post_detail_screen.dart';
 import '../../features/settings/presentation/screens/settings_screen.dart';
 import '../shell/home_shell_screen.dart';
 import 'app_routes.dart';
@@ -57,6 +59,17 @@ GoRouter createAppRouter({
         path: AppRoutes.settingsPath,
         name: AppRoutes.settingsName,
         builder: (context, state) => const SettingsScreen(),
+      ),
+      GoRoute(
+        path: AppRoutes.postDetailPath,
+        name: AppRoutes.postDetailName,
+        builder: (context, state) {
+          final post = state.extra;
+          if (post is Post) {
+            return PostDetailScreen(post: post);
+          }
+          return const HomeShellScreen();
+        },
       ),
       GoRoute(
         path: AppRoutes.conversationPath,
