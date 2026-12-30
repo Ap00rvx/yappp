@@ -14,6 +14,8 @@ import '../core/networking/request_manager/request_adapter.dart';
 import '../core/networking/request_manager/request_manager_impl.dart';
 import '../core/networking/request_queue/priority_request_queue.dart';
 import '../core/networking/retry/retry_engine.dart';
+import '../core/notifications/firebase_notification_service.dart';
+import '../core/notifications/notification_service.dart';
 import '../core/realtime/realtime_manager.dart';
 import '../core/storage/secure_storage.dart';
 import '../core/supabase/supabase_error_mapper.dart';
@@ -189,6 +191,20 @@ Future<void> configureDependencies({
           logger: sl<AppLogger>(),
         ),
         dispose: (service) => service.dispose(),
+      )
+      ..registerLazySingleton<DeviceTokenRegistrar>(
+        () => SupabaseDeviceTokenRegistrar(dbAdapter: sl<SupabaseDbAdapter>()),
+      )
+      ..registerLazySingleton<NotificationService>(
+        () => FirebaseNotificationService(
+          tokenRegistrar: sl<DeviceTokenRegistrar>(),
+          logger: sl<AppLogger>(),
+        ),
+        dispose: (service) {
+          if (service is FirebaseNotificationService) {
+            service.dispose();
+          }
+        },
       );
   }
 

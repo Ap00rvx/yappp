@@ -29,9 +29,13 @@ final class AppRoutes {
   static const String circleInfoPath = '/circles/:circleId/info';
   static const String circleInfoName = 'circleInfo';
 
+  static const String userProfilePath = '/users/:userId';
+  static const String userProfileName = 'userProfile';
+
   static String postDetailLocation(String postId) => '/posts/$postId';
   static String circleInfoLocation(String circleId) =>
       '/circles/$circleId/info';
+  static String userProfileLocation(String userId) => '/users/$userId';
 
   static String conversationLocation(String conversationId) =>
       '/conversations/$conversationId';

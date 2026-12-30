@@ -398,19 +398,27 @@ class _FeedScreenState extends State<FeedScreen> {
                                 for (final friend in friends)
                                   Padding(
                                     padding: const EdgeInsets.only(left: 12),
-                                    child: _FriendChip(
-                                      label: friend.effectiveName
-                                          .split(' ')
-                                          .first,
-                                      child: AppAvatar(
-                                        initials: friend.initials,
-                                        imageProvider:
-                                            friend.avatarUrl != null &&
-                                                friend.avatarUrl!.isNotEmpty
-                                            ? NetworkImage(friend.avatarUrl!)
-                                            : null,
-                                        size: 58,
-                                        isOnline: friend.isOnline,
+                                    child: GestureDetector(
+                                      onTap: () => context.push(
+                                        AppRoutes.userProfileLocation(
+                                          friend.id,
+                                        ),
+                                        extra: friend,
+                                      ),
+                                      child: _FriendChip(
+                                        label: friend.effectiveName
+                                            .split(' ')
+                                            .first,
+                                        child: AppAvatar(
+                                          initials: friend.initials,
+                                          imageProvider:
+                                              friend.avatarUrl != null &&
+                                                  friend.avatarUrl!.isNotEmpty
+                                              ? NetworkImage(friend.avatarUrl!)
+                                              : null,
+                                          size: 58,
+                                          isOnline: friend.isOnline,
+                                        ),
                                       ),
                                     ),
                                   ),

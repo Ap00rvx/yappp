@@ -27,6 +27,7 @@ final class AppTheme {
       brightness: Brightness.light,
       colorScheme: colorScheme,
       scaffoldBackgroundColor: AppColors.surfaceVoid,
+      fontFamily: AppTypography.bodyFontFamily,
       textTheme: AppTypography.textTheme,
       splashFactory: InkSparkle.splashFactory,
       appBarTheme: const AppBarTheme(

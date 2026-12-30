@@ -60,7 +60,9 @@ class _ChatScreenState extends State<ChatScreen> {
     final text = _composerController.text.trim();
     if (text.isEmpty) return;
     _composerController.clear();
-    context.read<MessagingBloc>().add(MessageSendRequested(text));
+    context.read<MessagingBloc>()
+      ..add(const MessagingTypingChanged(false))
+      ..add(MessageSendRequested(text));
   }
 
   Future<void> _sendPhoto() async {
@@ -367,13 +369,32 @@ class _ChatScreenState extends State<ChatScreen> {
                         }
                         return Padding(
                           padding: const EdgeInsets.only(
-                            left: AppSpacing.lg,
-                            bottom: 4,
+                            left: AppSpacing.md,
+                            bottom: 6,
                           ),
-                          child: Text(
-                            'Typing…',
-                            style: textTheme.labelSmall?.copyWith(
-                              color: AppColors.primary,
+                          child: Container(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 12,
+                              vertical: 6,
+                            ),
+                            decoration: BoxDecoration(
+                              color: Colors.white.withValues(alpha: 0.92),
+                              borderRadius: AppRadii.borderPill,
+                              border: Border.all(color: AppColors.borderSubtle),
+                            ),
+                            child: Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                const _TypingDots(),
+                                const SizedBox(width: 6),
+                                Text(
+                                  'typing',
+                                  style: textTheme.labelSmall?.copyWith(
+                                    color: AppColors.primary,
+                                    fontWeight: FontWeight.w600,
+                                  ),
+                                ),
+                              ],
                             ),
                           ),
                         );
@@ -762,6 +783,54 @@ class _SignedVoiceMessageState extends State<_SignedVoiceMessage> {
     return VoiceNotePlayer(
       audioUrl: _url,
       durationSeconds: widget.durationSeconds,
+    );
+  }
+}
+
+class _TypingDots extends StatefulWidget {
+  const _TypingDots();
+
+  @override
+  State<_TypingDots> createState() => _TypingDotsState();
+}
+
+class _TypingDotsState extends State<_TypingDots>
+    with SingleTickerProviderStateMixin {
+  late final AnimationController _controller = AnimationController(
+    vsync: this,
+    duration: const Duration(milliseconds: 900),
+  )..repeat();
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return AnimatedBuilder(
+      animation: _controller,
+      builder: (context, _) {
+        return Row(
+          mainAxisSize: MainAxisSize.min,
+          children: List.generate(3, (index) {
+            final phase = (_controller.value - index * 0.2) % 1.0;
+            final opacity = phase < 0.5 ? 0.35 + phase : 1.35 - phase;
+            return Container(
+              width: 5,
+              height: 5,
+              margin: const EdgeInsets.symmetric(horizontal: 1.5),
+              decoration: BoxDecoration(
+                color: AppColors.primary.withValues(
+                  alpha: opacity.clamp(0.25, 1.0),
+                ),
+                shape: BoxShape.circle,
+              ),
+            );
+          }),
+        );
+      },
     );
   }
 }

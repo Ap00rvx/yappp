@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "182329440579",
+    "project_id": "yapper-7a59a",
+    "storage_bucket": "yapper-7a59a.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:182329440579:android:ef0fb1a8fb68cd39b8d7f6",
+        "android_client_info": {
+          "package_name": "com.apurva.yapp.yappp"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyCQkxr3qtI4ipSucTXfED8A4UrYaUYYSF0"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}

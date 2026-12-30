@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:go_router/go_router.dart';
 
+import '../../../../app/router/app_routes.dart';
 import '../../../../app/theme/app_colors.dart';
 import '../../../../app/theme/app_spacing.dart';
 import '../../../../bootstrap/dependency_injection.dart';
@@ -169,53 +171,60 @@ class _CircleInfoScreenState extends State<CircleInfoScreen> {
                       child: GlassSurface(
                         padding: const EdgeInsets.all(AppSpacing.sm),
                         borderRadius: AppRadii.borderLg,
-                        child: Row(
-                          children: [
-                            AppAvatar(
-                              initials: member.profile.initials,
-                              imageProvider:
-                                  member.profile.avatarUrl != null &&
-                                      member.profile.avatarUrl!.isNotEmpty
-                                  ? NetworkImage(member.profile.avatarUrl!)
-                                  : null,
-                            ),
-                            const SizedBox(width: AppSpacing.sm),
-                            Expanded(
-                              child: Column(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: [
-                                  Text(
-                                    member.profile.effectiveName,
-                                    style: textTheme.titleMedium,
-                                  ),
-                                  Text(
-                                    member.role.name.toUpperCase(),
-                                    style: textTheme.labelSmall?.copyWith(
-                                      color: member.isAdminOrOwner
-                                          ? AppColors.primary
-                                          : AppColors.textMuted,
-                                      fontWeight: FontWeight.w700,
-                                    ),
-                                  ),
-                                ],
+                        child: InkWell(
+                          borderRadius: AppRadii.borderLg,
+                          onTap: () => context.push(
+                            AppRoutes.userProfileLocation(member.profile.id),
+                            extra: member.profile,
+                          ),
+                          child: Row(
+                            children: [
+                              AppAvatar(
+                                initials: member.profile.initials,
+                                imageProvider:
+                                    member.profile.avatarUrl != null &&
+                                        member.profile.avatarUrl!.isNotEmpty
+                                    ? NetworkImage(member.profile.avatarUrl!)
+                                    : null,
                               ),
-                            ),
-                            if (member.profile.id != _currentUserId &&
-                                _policy.canRemoveMember(
-                                  callerId: _currentUserId,
-                                  callerRole: _callerRole,
-                                  targetUserId: member.profile.id,
-                                ))
-                              IconButton(
-                                tooltip: 'Remove member',
-                                onPressed: () =>
-                                    _removeMember(member.profile.id),
-                                icon: const Icon(
-                                  Icons.person_remove_outlined,
-                                  color: AppColors.danger,
+                              const SizedBox(width: AppSpacing.sm),
+                              Expanded(
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    Text(
+                                      member.profile.effectiveName,
+                                      style: textTheme.titleMedium,
+                                    ),
+                                    Text(
+                                      member.role.name.toUpperCase(),
+                                      style: textTheme.labelSmall?.copyWith(
+                                        color: member.isAdminOrOwner
+                                            ? AppColors.primary
+                                            : AppColors.textMuted,
+                                        fontWeight: FontWeight.w700,
+                                      ),
+                                    ),
+                                  ],
                                 ),
                               ),
-                          ],
+                              if (member.profile.id != _currentUserId &&
+                                  _policy.canRemoveMember(
+                                    callerId: _currentUserId,
+                                    callerRole: _callerRole,
+                                    targetUserId: member.profile.id,
+                                  ))
+                                IconButton(
+                                  tooltip: 'Remove member',
+                                  onPressed: () =>
+                                      _removeMember(member.profile.id),
+                                  icon: const Icon(
+                                    Icons.person_remove_outlined,
+                                    color: AppColors.danger,
+                                  ),
+                                ),
+                            ],
+                          ),
                         ),
                       ),
                     ),

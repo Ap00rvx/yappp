@@ -16,6 +16,8 @@ import '../../features/onboarding/presentation/screens/onboarding_screen.dart';
 import '../../features/posts/domain/entities/post.dart';
 import '../../features/posts/domain/repositories/posts_repository.dart';
 import '../../features/posts/presentation/screens/post_detail_screen.dart';
+import '../../features/profile/domain/entities/user_profile.dart';
+import '../../features/profile/presentation/screens/friend_profile_screen.dart';
 import '../../features/settings/presentation/screens/settings_screen.dart';
 import '../shell/home_shell_screen.dart';
 import 'app_routes.dart';
@@ -88,6 +90,20 @@ GoRouter createAppRouter({
               ? state.extra! as String
               : 'Circle';
           return CircleInfoScreen(circleId: id, title: title);
+        },
+      ),
+      GoRoute(
+        path: AppRoutes.userProfilePath,
+        name: AppRoutes.userProfileName,
+        builder: (context, state) {
+          final userId = state.pathParameters['userId'] ?? '';
+          final initialProfile = state.extra is UserProfile
+              ? state.extra! as UserProfile
+              : null;
+          return FriendProfileScreen(
+            userId: userId,
+            initialProfile: initialProfile,
+          );
         },
       ),
       GoRoute(

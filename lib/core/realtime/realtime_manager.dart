@@ -28,6 +28,18 @@ abstract interface class RealtimeManager {
   /// Emits conversation IDs when a channel reconnects so `SyncEngine` can catch up.
   Stream<String> get reconnectedConversations;
 
+  /// Broadcasts the currently online user IDs tracked on the global presence channel.
+  Stream<Set<String>> get onlineUserIds;
+
+  /// Latest snapshot of online user IDs.
+  Set<String> get currentOnlineUserIds;
+
+  /// Starts tracking [userId] on the shared presence channel.
+  Future<void> trackPresence(String userId);
+
+  /// Stops tracking presence on the shared channel.
+  Future<void> stopPresence();
+
   /// Tears down all active channels (called on logout or app termination).
   Future<void> disposeAll();
 }
@@ -62,9 +74,77 @@ final class SupabaseRealtimeManager implements RealtimeManager {
   final Map<String, _ChannelEntry> _channels = <String, _ChannelEntry>{};
   final StreamController<String> _reconnectedController =
       StreamController<String>.broadcast();
+  final StreamController<Set<String>> _presenceController =
+      StreamController<Set<String>>.broadcast();
+  Set<String> _onlineUserIds = const <String>{};
+  RealtimeChannel? _presenceChannel;
+  String? _trackedUserId;
 
   @override
   Stream<String> get reconnectedConversations => _reconnectedController.stream;
+
+  @override
+  Stream<Set<String>> get onlineUserIds => _presenceController.stream;
+
+  @override
+  Set<String> get currentOnlineUserIds => _onlineUserIds;
+
+  @override
+  Future<void> trackPresence(String userId) async {
+    if (userId.isEmpty || _trackedUserId == userId) return;
+    await stopPresence();
+    _trackedUserId = userId;
+
+    final channel = _gateway.client.channel(
+      'presence:global',
+      opts: const RealtimeChannelConfig(self: true),
+    );
+    _presenceChannel = channel;
+
+    void emitSnapshot() {
+      final state = channel.presenceState();
+      final next = <String>{};
+      for (final item in state) {
+        for (final p in item.presences) {
+          final uid = p.payload['user_id'] as String?;
+          if (uid != null && uid.isNotEmpty) next.add(uid);
+        }
+      }
+      _onlineUserIds = Set<String>.unmodifiable(next);
+      if (!_presenceController.isClosed) {
+        _presenceController.add(_onlineUserIds);
+      }
+    }
+
+    channel
+      ..onPresenceSync((_) => emitSnapshot())
+      ..onPresenceJoin((_) => emitSnapshot())
+      ..onPresenceLeave((_) => emitSnapshot())
+      ..subscribe((status, _) {
+        if (status == RealtimeSubscribeStatus.subscribed) {
+          unawaited(
+            channel.track({
+              'user_id': userId,
+              'online_at': DateTime.now().toUtc().toIso8601String(),
+            }),
+          );
+        }
+      });
+  }
+
+  @override
+  Future<void> stopPresence() async {
+    final channel = _presenceChannel;
+    _presenceChannel = null;
+    _trackedUserId = null;
+    _onlineUserIds = const <String>{};
+    if (channel != null) {
+      await _gateway.client.removeChannel(channel);
+    }
+    if (!_presenceController.isClosed) {
+      _presenceController.add(_onlineUserIds);
+    }
+  }
 
   @override
   Stream<RealtimeEvent> watchConversation(String conversationId) {
@@ -216,6 +296,7 @@ final class SupabaseRealtimeManager implements RealtimeManager {
 
   @override
   Future<void> disposeAll() async {
+    await stopPresence();
     final entries = List<_ChannelEntry>.of(_channels.values);
     _channels.clear();
     for (final entry in entries) {
@@ -224,6 +305,7 @@ final class SupabaseRealtimeManager implements RealtimeManager {
       await entry.controller.close();
     }
     await _reconnectedController.close();
+    await _presenceController.close();
   }
 }
 
@@ -247,6 +329,18 @@ final class NoOpRealtimeManager implements RealtimeManager {
 
   @override
   Stream<String> get reconnectedConversations => const Stream<String>.empty();
+
+  @override
+  Stream<Set<String>> get onlineUserIds => const Stream<Set<String>>.empty();
+
+  @override
+  Set<String> get currentOnlineUserIds => const <String>{};
+
+  @override
+  Future<void> trackPresence(String userId) async {}
+
+  @override
+  Future<void> stopPresence() async {}
 
   @override
   Future<void> disposeAll() async {}

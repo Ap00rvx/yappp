@@ -5,6 +5,8 @@ import '../../app/theme/app_colors.dart';
 import '../../app/theme/app_spacing.dart';
 import '../../bootstrap/dependency_injection.dart';
 import '../../core/networking/connectivity/connectivity_monitor.dart';
+import '../../core/notifications/notification_service.dart';
+import '../../core/realtime/realtime_manager.dart';
 import '../../core/widgets/connectivity_banner.dart';
 import '../../features/auth/presentation/bloc/auth_bloc.dart';
 import '../../features/auth/presentation/bloc/auth_state.dart';
@@ -31,7 +33,23 @@ class _HomeShellScreenState extends State<HomeShellScreen> {
   final FocusNode _composerFocusNode = FocusNode();
 
   @override
+  void initState() {
+    super.initState();
+    final authState = context.read<AuthBloc>().state;
+    if (authState is AuthAuthenticated && sl.isRegistered<RealtimeManager>()) {
+      sl<RealtimeManager>().trackPresence(authState.user.id);
+    }
+    if (authState is AuthAuthenticated &&
+        sl.isRegistered<NotificationService>()) {
+      sl<NotificationService>().initialize();
+    }
+  }
+
+  @override
   void dispose() {
+    if (sl.isRegistered<RealtimeManager>()) {
+      sl<RealtimeManager>().stopPresence();
+    }
     _composerFocusNode.dispose();
     super.dispose();
   }
