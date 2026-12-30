@@ -16,6 +16,8 @@ abstract interface class MessagingRepository {
     required String senderId,
     required String clientMessageId,
     required String body,
+    String type = 'text',
+    Map<String, Object?> metadata = const <String, Object?>{},
   });
 
   Future<RequestResult<void>> toggleReaction({

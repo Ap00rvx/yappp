@@ -12,6 +12,7 @@ final class Message extends Equatable {
     required this.body,
     required this.createdAt,
     this.type = 'text',
+    this.metadata = const <String, Object?>{},
     this.status = MessageStatus.sent,
     this.reactions = const <String, int>{},
     this.myReactions = const <String>{},
@@ -25,6 +26,7 @@ final class Message extends Equatable {
   final String senderId;
   final String body;
   final String type;
+  final Map<String, Object?> metadata;
   final DateTime createdAt;
   final MessageStatus status;
   final Map<String, int> reactions;
@@ -51,6 +53,7 @@ final class Message extends Equatable {
       senderId: senderId,
       body: body ?? this.body,
       type: type,
+      metadata: metadata,
       createdAt: createdAt ?? this.createdAt,
       status: status ?? this.status,
       reactions: reactions ?? this.reactions,
@@ -68,6 +71,7 @@ final class Message extends Equatable {
     senderId,
     body,
     type,
+    metadata,
     createdAt,
     status,
     reactions,

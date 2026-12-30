@@ -153,6 +153,51 @@ final class MediaService {
     };
   }
 
+  /// Uploads a compressed chat photo to private `chat-media/{convId}/{msgId}.jpg`
+  /// and returns its storage path.
+  Future<RequestResult<String>> uploadChatImage({
+    required String conversationId,
+    required String clientMessageId,
+    required PickedMedia media,
+  }) async {
+    final path = '$conversationId/$clientMessageId.${media.extension}';
+    final uploadResult = await _storageAdapter.uploadBytes(
+      bucket: SupabaseBuckets.chatMedia,
+      path: path,
+      bytes: media.bytes,
+      contentType: media.contentType,
+      upsert: true,
+    );
+    return switch (uploadResult) {
+      RequestSuccess(:final requestId, :final duration, :final attempts) =>
+        RequestSuccess<String>(
+          data: path,
+          requestId: requestId,
+          duration: duration,
+          attempts: attempts,
+        ),
+      RequestFailure(:final failure, :final requestId, :final duration) =>
+        RequestFailure<String>(
+          failure: failure,
+          requestId: requestId,
+          duration: duration,
+        ),
+      RequestCancelled(:final requestId, :final duration, :final reason) =>
+        RequestCancelled<String>(
+          requestId: requestId,
+          duration: duration,
+          reason: reason,
+        ),
+    };
+  }
+
+  /// Resolves a short-lived signed URL for private `chat-media` objects.
+  Future<RequestResult<String>> getChatMediaUrl(String storagePath) =>
+      _storageAdapter.createSignedUrl(
+        bucket: SupabaseBuckets.chatMedia,
+        path: storagePath,
+      );
+
   /// Uploads a compressed avatar to `avatars/{userId}/avatar.jpg` (upsert).
   Future<RequestResult<String>> uploadAvatar({
     required String userId,

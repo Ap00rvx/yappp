@@ -31,11 +31,20 @@ final class MessagesLoadRequested extends MessagingEvent {
 }
 
 final class MessageSendRequested extends MessagingEvent {
-  const MessageSendRequested(this.body);
+  const MessageSendRequested(
+    this.body, {
+    this.clientMessageId,
+    this.type = 'text',
+    this.metadata = const <String, Object?>{},
+  });
+
   final String body;
+  final String? clientMessageId;
+  final String type;
+  final Map<String, Object?> metadata;
 
   @override
-  List<Object?> get props => [body];
+  List<Object?> get props => [body, clientMessageId, type, metadata];
 }
 
 final class MessageRetryRequested extends MessagingEvent {
@@ -229,13 +238,15 @@ final class MessagingBloc extends Bloc<MessagingEvent, MessagingState> {
       ),
     );
 
-    final clientId = _idGenerator.nextId();
+    final clientId = event.clientMessageId ?? _idGenerator.nextId();
     final optimistic = Message(
       id: clientId,
       clientMessageId: clientId,
       conversationId: _conversationId,
       senderId: _currentUserId,
       body: text,
+      type: event.type,
+      metadata: event.metadata,
       createdAt: _clock.now(),
       status: MessageStatus.sending,
     );
@@ -277,6 +288,8 @@ final class MessagingBloc extends Bloc<MessagingEvent, MessagingState> {
       senderId: _currentUserId,
       clientMessageId: optimistic.clientMessageId,
       body: optimistic.body,
+      type: optimistic.type,
+      metadata: optimistic.metadata,
     );
 
     final idx = state.messages.indexWhere(

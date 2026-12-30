@@ -28,11 +28,15 @@ final class MessagingRepositoryImpl implements MessagingRepository {
     required String senderId,
     required String clientMessageId,
     required String body,
+    String type = 'text',
+    Map<String, Object?> metadata = const <String, Object?>{},
   }) => _remote.sendTextMessage(
     conversationId: conversationId,
     senderId: senderId,
     clientMessageId: clientMessageId,
     body: body,
+    type: type,
+    metadata: metadata,
   );
 
   @override

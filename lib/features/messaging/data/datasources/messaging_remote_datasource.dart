@@ -95,6 +95,8 @@ final class MessagingRemoteDataSource {
     required String senderId,
     required String clientMessageId,
     required String body,
+    String type = 'text',
+    Map<String, Object?> metadata = const <String, Object?>{},
   }) {
     return _dbAdapter.run<Message>(
       metadata: RequestMetadata(
@@ -113,8 +115,9 @@ final class MessagingRemoteDataSource {
               'conversation_id': conversationId,
               'sender_id': senderId,
               'client_message_id': clientMessageId,
-              'type': 'text',
+              'type': type,
               'body': body,
+              'metadata': metadata,
             }, onConflict: 'conversation_id,sender_id,client_message_id')
             .select()
             .single();

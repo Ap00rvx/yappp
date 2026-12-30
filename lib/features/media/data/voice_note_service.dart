@@ -140,5 +140,43 @@ final class VoiceNoteService {
     };
   }
 
+  /// Uploads a voice note to private `chat-media/{convId}/{msgId}.m4a` and
+  /// returns its storage path.
+  Future<RequestResult<String>> uploadChatVoiceNote({
+    required String conversationId,
+    required String clientMessageId,
+    required RecordedVoiceNote note,
+  }) async {
+    final storagePath = '$conversationId/$clientMessageId.m4a';
+    final result = await _storageAdapter.uploadBytes(
+      bucket: SupabaseBuckets.chatMedia,
+      path: storagePath,
+      bytes: note.bytes,
+      contentType: 'audio/mp4',
+      upsert: true,
+    );
+    return switch (result) {
+      RequestSuccess(:final requestId, :final duration, :final attempts) =>
+        RequestSuccess<String>(
+          data: storagePath,
+          requestId: requestId,
+          duration: duration,
+          attempts: attempts,
+        ),
+      RequestFailure(:final failure, :final requestId, :final duration) =>
+        RequestFailure<String>(
+          failure: failure,
+          requestId: requestId,
+          duration: duration,
+        ),
+      RequestCancelled(:final requestId, :final duration, :final reason) =>
+        RequestCancelled<String>(
+          requestId: requestId,
+          duration: duration,
+          reason: reason,
+        ),
+    };
+  }
+
   Future<void> dispose() => _recorder.dispose();
 }

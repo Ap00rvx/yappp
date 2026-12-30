@@ -21,6 +21,9 @@ final class MessageDto {
       senderId: json['sender_id']! as String,
       body: (json['body'] as String?) ?? '',
       type: (json['type'] as String?) ?? 'text',
+      metadata: json['metadata'] is Map
+          ? Map<String, Object?>.from(json['metadata']! as Map)
+          : const <String, Object?>{},
       createdAt: createdAtRaw == null
           ? DateTime.now().toUtc()
           : DateTime.parse(createdAtRaw).toUtc(),

@@ -84,7 +84,11 @@ GoRouter createAppRouter({
 
           return BlocProvider<MessagingBloc>(
             create: (_) => sl<MessagingBloc>(param1: id, param2: currentUserId),
-            child: ChatScreen(title: title, currentUserId: currentUserId),
+            child: ChatScreen(
+              conversationId: id,
+              title: title,
+              currentUserId: currentUserId,
+            ),
           );
         },
       ),
