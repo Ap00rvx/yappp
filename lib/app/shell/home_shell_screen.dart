@@ -1,8 +1,11 @@
+import 'dart:async';
 import 'dart:ui';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:go_router/go_router.dart';
 
+import '../../app/router/app_routes.dart';
 import '../../app/theme/app_colors.dart';
 import '../../app/theme/app_spacing.dart';
 import '../../bootstrap/dependency_injection.dart';
@@ -16,10 +19,12 @@ import '../../features/contacts/presentation/bloc/contacts_bloc.dart';
 import '../../features/contacts/presentation/screens/contacts_screen.dart';
 import '../../features/conversations/presentation/bloc/conversations_bloc.dart';
 import '../../features/conversations/presentation/screens/conversations_screen.dart';
+import '../../features/notifications/presentation/bloc/notifications_bloc.dart';
 import '../../features/posts/presentation/bloc/posts_bloc.dart';
 import '../../features/posts/presentation/screens/feed_screen.dart';
 import '../../features/profile/presentation/bloc/profile_bloc.dart';
 import '../../features/profile/presentation/screens/profile_screen.dart';
+import '../../shared/components/foreground_notification_banner.dart';
 import '../../shared/components/press_scale.dart';
 
 /// Main authenticated shell featuring the floating 3-circle dock + charcoal `+`
@@ -34,25 +39,84 @@ class HomeShellScreen extends StatefulWidget {
 class _HomeShellScreenState extends State<HomeShellScreen> {
   int _tabIndex = 0;
   final FocusNode _composerFocusNode = FocusNode();
+  NotificationsBloc? _notificationsBloc;
+  StreamSubscription<Map<String, Object?>>? _notificationSub;
+  Timer? _bannerTimer;
+  Map<String, Object?>? _activeBanner;
+  String? _userId;
 
   @override
   void initState() {
     super.initState();
     final authState = context.read<AuthBloc>().state;
-    if (authState is AuthAuthenticated && sl.isRegistered<RealtimeManager>()) {
-      sl<RealtimeManager>().trackPresence(authState.user.id);
+    if (authState is AuthAuthenticated) {
+      _userId = authState.user.id;
+      if (sl.isRegistered<NotificationsBloc>()) {
+        _notificationsBloc = sl<NotificationsBloc>()
+          ..add(NotificationsLoadRequested(authState.user.id));
+      }
+      if (sl.isRegistered<RealtimeManager>()) {
+        final realtime = sl<RealtimeManager>();
+        realtime.trackPresence(authState.user.id);
+        _notificationSub = realtime
+            .watchNotifications(authState.user.id)
+            .listen(_onRealtimeNotification);
+      }
+      if (sl.isRegistered<NotificationService>()) {
+        sl<NotificationService>().initialize();
+      }
     }
-    if (authState is AuthAuthenticated &&
-        sl.isRegistered<NotificationService>()) {
-      sl<NotificationService>().initialize();
+  }
+
+  void _onRealtimeNotification(Map<String, Object?> row) {
+    final uid = _userId;
+    if (uid != null) {
+      _notificationsBloc?.add(NotificationsLoadRequested(uid));
+    }
+    if (!mounted) return;
+    _bannerTimer?.cancel();
+    setState(() => _activeBanner = row);
+    _bannerTimer = Timer(const Duration(seconds: 4), () {
+      if (mounted) setState(() => _activeBanner = null);
+    });
+  }
+
+  void _dismissBanner() {
+    _bannerTimer?.cancel();
+    if (mounted) setState(() => _activeBanner = null);
+  }
+
+  void _openBannerTarget(BuildContext context, Map<String, Object?> row) {
+    final type = row['type'] as String? ?? '';
+    final payload = row['payload'] is Map
+        ? Map<String, Object?>.from(row['payload']! as Map)
+        : const <String, Object?>{};
+    final convId = payload['conversation_id'] as String?;
+    _dismissBanner();
+    if ((type == 'message' || type == 'group') &&
+        convId != null &&
+        convId.isNotEmpty) {
+      context.push(
+        AppRoutes.conversationLocation(convId),
+        extra: payload['title'] as String?,
+      );
+    } else {
+      context.push(AppRoutes.notificationsPath);
     }
   }
 
   @override
   void dispose() {
+    _bannerTimer?.cancel();
+    unawaited(_notificationSub?.cancel());
     if (sl.isRegistered<RealtimeManager>()) {
+      final uid = _userId;
+      if (uid != null) {
+        sl<RealtimeManager>().releaseNotifications(uid);
+      }
       sl<RealtimeManager>().stopPresence();
     }
+    _notificationsBloc?.close();
     _composerFocusNode.dispose();
     super.dispose();
   }
@@ -89,6 +153,8 @@ class _HomeShellScreenState extends State<HomeShellScreen> {
         BlocProvider<ConversationsBloc>(create: (_) => sl<ConversationsBloc>()),
         BlocProvider<ContactsBloc>(create: (_) => sl<ContactsBloc>()),
         BlocProvider<ProfileBloc>(create: (_) => sl<ProfileBloc>()),
+        if (_notificationsBloc != null)
+          BlocProvider<NotificationsBloc>.value(value: _notificationsBloc!),
       ],
       child: Builder(
         builder: (context) => Scaffold(
@@ -121,6 +187,60 @@ class _HomeShellScreenState extends State<HomeShellScreen> {
                   ),
                 ],
               ),
+
+              // Floating in-app foreground notification banner
+              if (_activeBanner != null)
+                Positioned(
+                  left: AppSpacing.md,
+                  right: AppSpacing.md,
+                  top: 0,
+                  child: SafeArea(
+                    bottom: false,
+                    child: Padding(
+                      padding: const EdgeInsets.only(top: AppSpacing.xs),
+                      child: Builder(
+                        builder: (innerContext) {
+                          final row = _activeBanner!;
+                          final type = row['type'] as String? ?? '';
+                          final payload = row['payload'] is Map
+                              ? Map<String, Object?>.from(
+                                  row['payload']! as Map,
+                                )
+                              : const <String, Object?>{};
+                          final (icon, title, body) = switch (type) {
+                            'message' => (
+                              Icons.chat_bubble_outline_rounded,
+                              '${payload['title'] ?? payload['sender_name'] ?? 'New message'}',
+                              '${payload['sender_name'] ?? 'Someone'}: ${payload['preview'] ?? 'Sent a note'}',
+                            ),
+                            'contact' => (
+                              Icons.person_add_alt_1_outlined,
+                              'Friend request',
+                              '${payload['requester_name'] ?? 'Someone'} wants to connect',
+                            ),
+                            'group' => (
+                              Icons.groups_2_outlined,
+                              'Added to circle',
+                              '${payload['actor_name'] ?? 'A friend'} added you to ${payload['title'] ?? 'a circle'}',
+                            ),
+                            _ => (
+                              Icons.notifications_none_rounded,
+                              'New activity',
+                              'Tap to view your latest update',
+                            ),
+                          };
+                          return ForegroundNotificationBanner(
+                            title: title,
+                            body: body,
+                            icon: icon,
+                            onTap: () => _openBannerTarget(innerContext, row),
+                            onDismiss: _dismissBanner,
+                          );
+                        },
+                      ),
+                    ),
+                  ),
+                ),
 
               // Floating bottom dock: 3 circular buttons + standalone charcoal '+'
               Positioned(

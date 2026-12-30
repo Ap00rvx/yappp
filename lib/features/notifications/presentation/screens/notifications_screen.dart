@@ -222,7 +222,7 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
                               FilledButton(
                                 onPressed: () => _acceptRequest(item),
                                 style: FilledButton.styleFrom(
-                                  backgroundColor: AppColors.charcoal,
+                                  backgroundColor: AppColors.primary,
                                   foregroundColor: Colors.white,
                                   shape: const StadiumBorder(),
                                   minimumSize: const Size(0, 34),

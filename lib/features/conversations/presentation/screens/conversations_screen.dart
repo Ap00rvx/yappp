@@ -5,7 +5,9 @@ import 'package:go_router/go_router.dart';
 import '../../../../app/router/app_routes.dart';
 import '../../../../app/theme/app_colors.dart';
 import '../../../../app/theme/app_spacing.dart';
+import '../../../../bootstrap/dependency_injection.dart';
 import '../../../../core/errors/failure_message_mapper.dart';
+import '../../../../core/realtime/realtime_manager.dart';
 import '../../../../core/widgets/error_view.dart';
 import '../../../../core/widgets/loading_shimmer.dart';
 import '../../../../shared/components/app_avatar.dart';
@@ -248,19 +250,41 @@ class _ConversationsScreenState extends State<ConversationsScreen> {
                                 padding: const EdgeInsets.all(4),
                                 child: Row(
                                   children: [
-                                    AppAvatar(
-                                      initials: conversation.initials,
-                                      imageProvider:
-                                          conversation.avatarUrl != null &&
-                                              conversation.avatarUrl!.isNotEmpty
-                                          ? NetworkImage(
-                                              conversation.avatarUrl!,
-                                            )
-                                          : null,
-                                      showRing: conversation.isPinned,
-                                      isOnline:
-                                          conversation.otherUser?.isOnline ??
-                                          false,
+                                    StreamBuilder<Set<String>>(
+                                      stream: sl.isRegistered<RealtimeManager>()
+                                          ? sl<RealtimeManager>().onlineUserIds
+                                          : const Stream<Set<String>>.empty(),
+                                      initialData:
+                                          sl.isRegistered<RealtimeManager>()
+                                          ? sl<RealtimeManager>()
+                                                .currentOnlineUserIds
+                                          : const <String>{},
+                                      builder: (context, snapshot) {
+                                        final otherId =
+                                            conversation.otherUser?.id;
+                                        final isOnline =
+                                            (conversation.otherUser?.isOnline ??
+                                                false) ||
+                                            (otherId != null &&
+                                                (snapshot.data?.contains(
+                                                      otherId,
+                                                    ) ??
+                                                    false));
+                                        return AppAvatar(
+                                          initials: conversation.initials,
+                                          imageProvider:
+                                              conversation.avatarUrl != null &&
+                                                  conversation
+                                                      .avatarUrl!
+                                                      .isNotEmpty
+                                              ? NetworkImage(
+                                                  conversation.avatarUrl!,
+                                                )
+                                              : null,
+                                          showRing: conversation.isPinned,
+                                          isOnline: isOnline,
+                                        );
+                                      },
                                     ),
                                     const SizedBox(width: AppSpacing.sm),
                                     Expanded(

@@ -40,6 +40,12 @@ abstract interface class RealtimeManager {
   /// Stops tracking presence on the shared channel.
   Future<void> stopPresence();
 
+  /// Streams newly inserted `public.notifications` rows for [userId].
+  Stream<Map<String, Object?>> watchNotifications(String userId);
+
+  /// Releases the notifications channel for [userId].
+  Future<void> releaseNotifications(String userId);
+
   /// Tears down all active channels (called on logout or app termination).
   Future<void> disposeAll();
 }
@@ -72,6 +78,10 @@ final class SupabaseRealtimeManager implements RealtimeManager {
   final Duration _typingThrottle;
 
   final Map<String, _ChannelEntry> _channels = <String, _ChannelEntry>{};
+  final Map<String, StreamController<Map<String, Object?>>>
+  _notificationControllers = <String, StreamController<Map<String, Object?>>>{};
+  final Map<String, RealtimeChannel> _notificationChannels =
+      <String, RealtimeChannel>{};
   final StreamController<String> _reconnectedController =
       StreamController<String>.broadcast();
   final StreamController<Set<String>> _presenceController =
@@ -143,6 +153,52 @@ final class SupabaseRealtimeManager implements RealtimeManager {
     }
     if (!_presenceController.isClosed) {
       _presenceController.add(_onlineUserIds);
+    }
+  }
+
+  @override
+  Stream<Map<String, Object?>> watchNotifications(String userId) {
+    // ignore: close_sinks
+    final existing = _notificationControllers[userId];
+    if (existing != null && !existing.isClosed) {
+      return existing.stream;
+    }
+
+    // Closed via releaseNotifications() or disposeAll().
+    // ignore: close_sinks
+    final controller = StreamController<Map<String, Object?>>.broadcast();
+    final channel = _gateway.client.channel('notifications:$userId')
+      ..onPostgresChanges(
+        event: PostgresChangeEvent.insert,
+        schema: 'public',
+        table: 'notifications',
+        filter: PostgresChangeFilter(
+          type: PostgresChangeFilterType.eq,
+          column: 'recipient_id',
+          value: userId,
+        ),
+        callback: (payload) {
+          if (!controller.isClosed) {
+            controller.add(Map<String, Object?>.from(payload.newRecord));
+          }
+        },
+      )
+      ..subscribe();
+
+    _notificationControllers[userId] = controller;
+    _notificationChannels[userId] = channel;
+    return controller.stream;
+  }
+
+  @override
+  Future<void> releaseNotifications(String userId) async {
+    final channel = _notificationChannels.remove(userId);
+    final controller = _notificationControllers.remove(userId);
+    if (channel != null) {
+      await _gateway.client.removeChannel(channel);
+    }
+    if (controller != null && !controller.isClosed) {
+      await controller.close();
     }
   }
 
@@ -297,6 +353,9 @@ final class SupabaseRealtimeManager implements RealtimeManager {
   @override
   Future<void> disposeAll() async {
     await stopPresence();
+    for (final userId in List<String>.of(_notificationControllers.keys)) {
+      await releaseNotifications(userId);
+    }
     final entries = List<_ChannelEntry>.of(_channels.values);
     _channels.clear();
     for (final entry in entries) {
@@ -341,6 +400,13 @@ final class NoOpRealtimeManager implements RealtimeManager {
 
   @override
   Future<void> stopPresence() async {}
+
+  @override
+  Stream<Map<String, Object?>> watchNotifications(String userId) =>
+      const Stream<Map<String, Object?>>.empty();
+
+  @override
+  Future<void> releaseNotifications(String userId) async {}
 
   @override
   Future<void> disposeAll() async {}

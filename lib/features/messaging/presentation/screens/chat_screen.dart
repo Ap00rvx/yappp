@@ -378,9 +378,15 @@ class _ChatScreenState extends State<ChatScreen> {
                               vertical: 6,
                             ),
                             decoration: BoxDecoration(
-                              color: Colors.white.withValues(alpha: 0.92),
+                              color: AppColors.surfaceElevated.withValues(
+                                alpha: 0.82,
+                              ),
                               borderRadius: AppRadii.borderPill,
-                              border: Border.all(color: AppColors.borderSubtle),
+                              border: Border.all(
+                                color: AppColors.primary.withValues(
+                                  alpha: 0.38,
+                                ),
+                              ),
                             ),
                             child: Row(
                               mainAxisSize: MainAxisSize.min,
@@ -512,7 +518,7 @@ class _ChatScreenState extends State<ChatScreen> {
                           IconButton.filled(
                             onPressed: _isUploadingMedia ? null : _send,
                             style: IconButton.styleFrom(
-                              backgroundColor: AppColors.charcoal,
+                              backgroundColor: AppColors.primary,
                               foregroundColor: Colors.white,
                               minimumSize: const Size(48, 48),
                             ),
@@ -584,9 +590,14 @@ class _MessageBubble extends StatelessWidget {
                         horizontal: 8,
                         vertical: 2,
                       ),
-                      decoration: const BoxDecoration(
-                        color: Colors.white,
+                      decoration: BoxDecoration(
+                        color: AppColors.surfaceElevated.withValues(
+                          alpha: 0.85,
+                        ),
                         borderRadius: AppRadii.borderPill,
+                        border: Border.all(
+                          color: AppColors.primary.withValues(alpha: 0.35),
+                        ),
                       ),
                       child: Text(
                         '${entry.key} ${entry.value}',
@@ -600,22 +611,48 @@ class _MessageBubble extends StatelessWidget {
             ),
           if (isMine)
             Padding(
-              padding: const EdgeInsets.only(top: 2),
+              padding: const EdgeInsets.only(top: 3),
               child: Row(
                 mainAxisSize: MainAxisSize.min,
                 children: [
+                  if (message.editedAt != null && !message.isDeleted) ...[
+                    Text(
+                      'Edited · ',
+                      style: textTheme.labelSmall?.copyWith(
+                        color: AppColors.textMuted,
+                      ),
+                    ),
+                  ],
+                  Icon(
+                    switch (message.status) {
+                      MessageStatus.sending => Icons.schedule_rounded,
+                      MessageStatus.sent => Icons.done_rounded,
+                      MessageStatus.delivered => Icons.done_all_rounded,
+                      MessageStatus.read => Icons.done_all_rounded,
+                      MessageStatus.failed => Icons.error_outline_rounded,
+                    },
+                    size: 14,
+                    color: switch (message.status) {
+                      MessageStatus.read => AppColors.primaryBright,
+                      MessageStatus.failed => AppColors.danger,
+                      _ => AppColors.textMuted,
+                    },
+                  ),
+                  const SizedBox(width: 4),
                   Text(
-                    '${message.editedAt != null && !message.isDeleted ? 'Edited · ' : ''}${switch (message.status) {
-                      MessageStatus.sending => 'Sending…',
+                    switch (message.status) {
+                      MessageStatus.sending => 'Sending',
                       MessageStatus.sent => 'Sent',
                       MessageStatus.delivered => 'Delivered',
-                      MessageStatus.read => 'Read',
+                      MessageStatus.read => 'Seen',
                       MessageStatus.failed => 'Failed',
-                    }}',
+                    },
                     style: textTheme.labelSmall?.copyWith(
-                      color: message.status == MessageStatus.failed
-                          ? AppColors.danger
-                          : AppColors.textMuted,
+                      color: switch (message.status) {
+                        MessageStatus.read => AppColors.primaryBright,
+                        MessageStatus.failed => AppColors.danger,
+                        _ => AppColors.textMuted,
+                      },
                     ),
                   ),
                   if (onRetry != null) ...[

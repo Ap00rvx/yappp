@@ -34,14 +34,14 @@ class PostDetailScreen extends StatelessWidget {
             AppColors.postCardPalette.length];
 
     return Scaffold(
-      backgroundColor: const Color(0xFFFAF6F7),
+      backgroundColor: AppColors.surfaceVoid,
       body: CustomScrollView(
         slivers: [
           SliverAppBar(
             expandedHeight: hasImage ? 380 : 210,
             pinned: true,
             stretch: true,
-            backgroundColor: const Color(0xFFFAF6F7),
+            backgroundColor: AppColors.surfaceVoid,
             elevation: 0,
             scrolledUnderElevation: 0,
             leadingWidth: 68,
@@ -49,12 +49,15 @@ class PostDetailScreen extends StatelessWidget {
             title: Container(
               padding: const EdgeInsets.fromLTRB(4, 4, 12, 4),
               decoration: BoxDecoration(
-                color: Colors.white.withValues(alpha: 0.88),
+                color: AppColors.surfaceElevated.withValues(alpha: 0.78),
                 borderRadius: AppRadii.borderPill,
+                border: Border.all(
+                  color: AppColors.primary.withValues(alpha: 0.35),
+                ),
                 boxShadow: [
                   BoxShadow(
-                    color: Colors.black.withValues(alpha: 0.06),
-                    blurRadius: 10,
+                    color: AppColors.primary.withValues(alpha: 0.18),
+                    blurRadius: 12,
                     offset: const Offset(0, 3),
                   ),
                 ],
@@ -73,7 +76,7 @@ class PostDetailScreen extends StatelessWidget {
                   Text(
                     post.authorHandle,
                     style: textTheme.labelLarge?.copyWith(
-                      color: AppColors.charcoal,
+                      color: AppColors.textPrimary,
                       fontSize: 13,
                     ),
                   ),
@@ -94,20 +97,16 @@ class PostDetailScreen extends StatelessWidget {
                   padding: const EdgeInsets.only(right: 16, top: 8, bottom: 8),
                   child: DecoratedBox(
                     decoration: BoxDecoration(
-                      color: Colors.white.withValues(alpha: 0.88),
+                      color: AppColors.surfaceElevated.withValues(alpha: 0.78),
                       shape: BoxShape.circle,
-                      boxShadow: [
-                        BoxShadow(
-                          color: Colors.black.withValues(alpha: 0.08),
-                          blurRadius: 12,
-                          offset: const Offset(0, 4),
-                        ),
-                      ],
+                      border: Border.all(
+                        color: AppColors.primary.withValues(alpha: 0.35),
+                      ),
                     ),
                     child: PopupMenuButton<String>(
                       icon: const Icon(
                         Icons.more_horiz_rounded,
-                        color: AppColors.charcoal,
+                        color: AppColors.textPrimary,
                         size: 20,
                       ),
                       onSelected: (value) async {
@@ -412,15 +411,9 @@ class _GhostedCircleButton extends StatelessWidget {
   Widget build(BuildContext context) {
     return DecoratedBox(
       decoration: BoxDecoration(
-        color: Colors.white.withValues(alpha: 0.88),
+        color: AppColors.surfaceElevated.withValues(alpha: 0.78),
         shape: BoxShape.circle,
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withValues(alpha: 0.08),
-            blurRadius: 12,
-            offset: const Offset(0, 4),
-          ),
-        ],
+        border: Border.all(color: AppColors.primary.withValues(alpha: 0.35)),
       ),
       child: IconButton(
         tooltip: tooltip,

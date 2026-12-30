@@ -4,6 +4,7 @@ import 'package:firebase_core/firebase_core.dart';
 import 'package:firebase_messaging/firebase_messaging.dart';
 
 import '../logging/app_logger.dart';
+import '../networking/request_manager/request_result.dart';
 import 'notification_service.dart';
 
 /// Firebase Cloud Messaging implementation backed by [DeviceTokenRegistrar]
@@ -37,23 +38,71 @@ final class FirebaseNotificationService implements NotificationService {
       return;
     }
 
-    await requestPermission();
+    final granted = await requestPermission();
+    _logger.info(
+      'Notification permission status',
+      tag: 'notifications',
+      data: {'granted': granted},
+    );
 
     await _registeredSub?.cancel();
     _registeredSub = FirebaseMessaging.instance.onRegistered.listen((token) {
-      if (token.isEmpty) return;
-      _lastToken = token;
-      unawaited(_tokenRegistrar.registerToken(token: token));
+      unawaited(_syncToken(token, source: 'onRegistered'));
     });
 
     try {
       await FirebaseMessaging.instance.register();
     } catch (error) {
       _logger.warning(
-        'Failed to register FCM token',
+        'FirebaseMessaging.register() failed',
         tag: 'notifications',
         error: error,
       );
+    }
+
+    // Fallback: if Android already cached a token before this launch,
+    // onRegistered may not fire again until rotation.
+    if (_lastToken == null || _lastToken!.isEmpty) {
+      try {
+        // ignore: deprecated_member_use
+        final cached = await FirebaseMessaging.instance.getToken();
+        if (cached != null && cached.isNotEmpty) {
+          await _syncToken(cached, source: 'getToken');
+        } else {
+          _logger.warning('No FCM token returned yet', tag: 'notifications');
+        }
+      } catch (error) {
+        _logger.warning(
+          'Fallback getToken() failed',
+          tag: 'notifications',
+          error: error,
+        );
+      }
+    }
+  }
+
+  Future<void> _syncToken(String token, {required String source}) async {
+    if (token.isEmpty || token == _lastToken) return;
+    _lastToken = token;
+
+    final result = await _tokenRegistrar.registerToken(token: token);
+    switch (result) {
+      case RequestSuccess():
+        _logger.info(
+          'FCM device token saved to Supabase',
+          tag: 'notifications',
+          data: {'source': source, 'length': token.length},
+        );
+      case RequestFailure(:final failure):
+        _lastToken = null;
+        _logger.warning(
+          'Failed to save FCM device token',
+          tag: 'notifications',
+          data: {'source': source, 'code': failure.code},
+          error: failure.message,
+        );
+      case RequestCancelled():
+        _lastToken = null;
     }
   }
 

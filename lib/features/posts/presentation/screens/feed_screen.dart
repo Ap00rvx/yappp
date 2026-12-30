@@ -11,6 +11,7 @@ import '../../../../app/theme/app_spacing.dart';
 import '../../../../bootstrap/dependency_injection.dart';
 import '../../../../core/errors/failure_message_mapper.dart';
 import '../../../../core/networking/request_manager/request_result.dart';
+import '../../../../core/realtime/realtime_manager.dart';
 import '../../../../shared/components/app_avatar.dart';
 import '../../../../shared/components/voice_note_player.dart';
 import '../../../auth/presentation/bloc/auth_bloc.dart';
@@ -19,6 +20,7 @@ import '../../../contacts/presentation/bloc/contacts_bloc.dart';
 import '../../../conversations/presentation/bloc/conversations_bloc.dart';
 import '../../../media/data/media_service.dart';
 import '../../../media/data/voice_note_service.dart';
+import '../../../notifications/presentation/bloc/notifications_bloc.dart';
 import '../../../profile/domain/entities/user_profile.dart';
 import '../../../profile/presentation/bloc/profile_bloc.dart';
 import '../../domain/entities/post.dart';
@@ -285,7 +287,7 @@ class _FeedScreenState extends State<FeedScreen> {
           },
           child: RefreshIndicator(
             color: AppColors.primary,
-            backgroundColor: Colors.white,
+            backgroundColor: AppColors.surfaceElevated,
             onRefresh: () async {
               final postsBloc = context.read<PostsBloc>();
               final authState = context.read<AuthBloc>().state;
@@ -347,10 +349,7 @@ class _FeedScreenState extends State<FeedScreen> {
                               ),
                             ),
                           ),
-                          _CircleIconButton(
-                            icon: Icons.notifications_none_rounded,
-                            iconColor: AppColors.primary,
-                            tooltip: 'Activity',
+                          _ActivityBellButton(
                             onPressed: () async {
                               await context.push(AppRoutes.notificationsPath);
                               if (mounted) _refreshFeed();
@@ -421,15 +420,41 @@ class _FeedScreenState extends State<FeedScreen> {
                                         label: friend.effectiveName
                                             .split(' ')
                                             .first,
-                                        child: AppAvatar(
-                                          initials: friend.initials,
-                                          imageProvider:
-                                              friend.avatarUrl != null &&
-                                                  friend.avatarUrl!.isNotEmpty
-                                              ? NetworkImage(friend.avatarUrl!)
-                                              : null,
-                                          size: 58,
-                                          isOnline: friend.isOnline,
+                                        child: StreamBuilder<Set<String>>(
+                                          stream:
+                                              sl.isRegistered<RealtimeManager>()
+                                              ? sl<RealtimeManager>()
+                                                    .onlineUserIds
+                                              : const Stream<
+                                                  Set<String>
+                                                >.empty(),
+                                          initialData:
+                                              sl.isRegistered<RealtimeManager>()
+                                              ? sl<RealtimeManager>()
+                                                    .currentOnlineUserIds
+                                              : const <String>{},
+                                          builder: (context, snapshot) {
+                                            final online =
+                                                friend.isOnline ||
+                                                (snapshot.data?.contains(
+                                                      friend.id,
+                                                    ) ??
+                                                    false);
+                                            return AppAvatar(
+                                              initials: friend.initials,
+                                              imageProvider:
+                                                  friend.avatarUrl != null &&
+                                                      friend
+                                                          .avatarUrl!
+                                                          .isNotEmpty
+                                                  ? NetworkImage(
+                                                      friend.avatarUrl!,
+                                                    )
+                                                  : null,
+                                              size: 58,
+                                              isOnline: online,
+                                            );
+                                          },
                                         ),
                                       ),
                                     ),
@@ -795,14 +820,85 @@ class _CircleIconButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Material(
-      color: Colors.white.withValues(alpha: 0.9),
-      shape: const CircleBorder(),
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        color: Colors.white.withValues(alpha: 0.08),
+        shape: BoxShape.circle,
+        border: Border.all(color: AppColors.primary.withValues(alpha: 0.32)),
+      ),
       child: IconButton(
         tooltip: tooltip,
         onPressed: onPressed,
         icon: Icon(icon, color: iconColor, size: 22),
       ),
+    );
+  }
+}
+
+class _ActivityBellButton extends StatelessWidget {
+  const _ActivityBellButton({required this.onPressed});
+
+  final VoidCallback onPressed;
+
+  @override
+  Widget build(BuildContext context) {
+    NotificationsBloc? bloc;
+    try {
+      bloc = context.read<NotificationsBloc>();
+    } catch (_) {
+      bloc = null;
+    }
+
+    Widget buildBell(int unreadCount) => Stack(
+      clipBehavior: Clip.none,
+      children: [
+        _CircleIconButton(
+          icon: unreadCount > 0
+              ? Icons.notifications_active_rounded
+              : Icons.notifications_none_rounded,
+          iconColor: unreadCount > 0
+              ? AppColors.primaryBright
+              : AppColors.primary,
+          tooltip: 'Activity',
+          onPressed: onPressed,
+        ),
+        if (unreadCount > 0)
+          Positioned(
+            right: -1,
+            top: -1,
+            child: Container(
+              constraints: const BoxConstraints(minWidth: 18, minHeight: 18),
+              padding: const EdgeInsets.symmetric(horizontal: 4),
+              decoration: BoxDecoration(
+                color: AppColors.primary,
+                shape: unreadCount < 10 ? BoxShape.circle : BoxShape.rectangle,
+                borderRadius: unreadCount < 10 ? null : AppRadii.borderPill,
+                border: Border.all(color: AppColors.surfaceVoid, width: 1.5),
+                boxShadow: [
+                  BoxShadow(
+                    color: AppColors.primary.withValues(alpha: 0.65),
+                    blurRadius: 10,
+                  ),
+                ],
+              ),
+              alignment: Alignment.center,
+              child: Text(
+                unreadCount > 9 ? '9+' : '$unreadCount',
+                style: const TextStyle(
+                  color: Colors.white,
+                  fontSize: 10,
+                  fontWeight: FontWeight.w800,
+                ),
+              ),
+            ),
+          ),
+      ],
+    );
+
+    if (bloc == null) return buildBell(0);
+    return BlocBuilder<NotificationsBloc, NotificationsState>(
+      bloc: bloc,
+      builder: (context, state) => buildBell(state.unreadCount),
     );
   }
 }
