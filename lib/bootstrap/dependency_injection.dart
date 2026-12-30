@@ -27,6 +27,9 @@ import '../features/auth/data/repositories/auth_repository_impl.dart';
 import '../features/auth/domain/repositories/auth_repository.dart';
 import '../features/auth/presentation/bloc/auth_bloc.dart';
 import '../features/auth/presentation/bloc/auth_event.dart';
+import '../features/contacts/data/datasources/friends_remote_datasource.dart';
+import '../features/contacts/data/repositories/friends_repository_impl.dart';
+import '../features/contacts/domain/repositories/friends_repository.dart';
 import '../features/contacts/presentation/bloc/contacts_bloc.dart';
 import '../features/conversations/data/datasources/conversations_remote_datasource.dart';
 import '../features/conversations/data/repositories/conversations_repository_impl.dart';
@@ -62,6 +65,7 @@ Future<void> configureDependencies({
   SupabaseGateway? supabaseGateway,
   AuthRepository? authRepository,
   ProfileRepository? profileRepository,
+  FriendsRepository? friendsRepository,
   ConversationsRepository? conversationsRepository,
   MessagingRepository? messagingRepository,
   PostsRepository? postsRepository,
@@ -252,14 +256,30 @@ Future<void> configureDependencies({
     );
   }
 
+  if (friendsRepository != null) {
+    sl.registerSingleton<FriendsRepository>(friendsRepository);
+  } else if (sl.isRegistered<SupabaseDbAdapter>()) {
+    sl.registerLazySingleton<FriendsRepository>(
+      () => FriendsRepositoryImpl(
+        FriendsRemoteDataSource(sl<SupabaseDbAdapter>()),
+      ),
+    );
+  }
+
   if (sl.isRegistered<ProfileRepository>()) {
-    sl
-      ..registerFactory<ProfileBloc>(
-        () => ProfileBloc(repository: sl<ProfileRepository>()),
-      )
-      ..registerFactory<ContactsBloc>(
-        () => ContactsBloc(profileRepository: sl<ProfileRepository>()),
-      );
+    sl.registerFactory<ProfileBloc>(
+      () => ProfileBloc(repository: sl<ProfileRepository>()),
+    );
+  }
+
+  if (sl.isRegistered<ProfileRepository>() &&
+      sl.isRegistered<FriendsRepository>()) {
+    sl.registerFactory<ContactsBloc>(
+      () => ContactsBloc(
+        profileRepository: sl<ProfileRepository>(),
+        friendsRepository: sl<FriendsRepository>(),
+      ),
+    );
   }
 
   if (sl.isRegistered<ConversationsRepository>()) {

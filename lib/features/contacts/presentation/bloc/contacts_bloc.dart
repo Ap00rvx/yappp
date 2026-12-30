@@ -6,6 +6,8 @@ import '../../../../core/errors/app_failure.dart';
 import '../../../../core/networking/request_manager/request_result.dart';
 import '../../../profile/domain/entities/user_profile.dart';
 import '../../../profile/domain/repositories/profile_repository.dart';
+import '../../domain/entities/friend_snapshot.dart';
+import '../../domain/repositories/friends_repository.dart';
 
 sealed class ContactsEvent extends Equatable {
   const ContactsEvent();
@@ -26,6 +28,45 @@ final class ContactsSearchRequested extends ContactsEvent {
   List<Object?> get props => [query, excludeUserId];
 }
 
+final class FriendRequestSent extends ContactsEvent {
+  const FriendRequestSent({
+    required this.currentUserId,
+    required this.targetUserId,
+  });
+
+  final String currentUserId;
+  final String targetUserId;
+
+  @override
+  List<Object?> get props => [currentUserId, targetUserId];
+}
+
+final class FriendRequestAccepted extends ContactsEvent {
+  const FriendRequestAccepted({
+    required this.currentUserId,
+    required this.requesterId,
+  });
+
+  final String currentUserId;
+  final String requesterId;
+
+  @override
+  List<Object?> get props => [currentUserId, requesterId];
+}
+
+final class FriendRequestRemoved extends ContactsEvent {
+  const FriendRequestRemoved({
+    required this.currentUserId,
+    required this.otherUserId,
+  });
+
+  final String currentUserId;
+  final String otherUserId;
+
+  @override
+  List<Object?> get props => [currentUserId, otherUserId];
+}
+
 sealed class ContactsState extends Equatable {
   const ContactsState();
   @override
@@ -41,11 +82,13 @@ final class ContactsLoading extends ContactsState {
 }
 
 final class ContactsLoaded extends ContactsState {
-  const ContactsLoaded(this.profiles);
+  const ContactsLoaded(this.profiles, {this.snapshot = const FriendSnapshot()});
+
   final List<UserProfile> profiles;
+  final FriendSnapshot snapshot;
 
   @override
-  List<Object?> get props => [profiles];
+  List<Object?> get props => [profiles, snapshot];
 }
 
 final class ContactsFailureState extends ContactsState {
@@ -57,30 +100,110 @@ final class ContactsFailureState extends ContactsState {
 }
 
 final class ContactsBloc extends Bloc<ContactsEvent, ContactsState> {
-  ContactsBloc({required ProfileRepository profileRepository})
-    : _profileRepository = profileRepository,
-      super(const ContactsInitial()) {
+  ContactsBloc({
+    required ProfileRepository profileRepository,
+    required FriendsRepository friendsRepository,
+  }) : _profileRepository = profileRepository,
+       _friendsRepository = friendsRepository,
+       super(const ContactsInitial()) {
     on<ContactsSearchRequested>(_onSearch, transformer: restartable());
+    on<FriendRequestSent>(_onSendRequest, transformer: droppable());
+    on<FriendRequestAccepted>(_onAcceptRequest, transformer: droppable());
+    on<FriendRequestRemoved>(_onRemoveRequest, transformer: droppable());
   }
 
   final ProfileRepository _profileRepository;
+  final FriendsRepository _friendsRepository;
+  String _lastQuery = '';
 
   Future<void> _onSearch(
     ContactsSearchRequested event,
     Emitter<ContactsState> emit,
   ) async {
-    emit(const ContactsLoading());
-    final result = await _profileRepository.searchProfiles(
+    _lastQuery = event.query;
+    if (state is! ContactsLoaded) {
+      emit(const ContactsLoading());
+    }
+
+    final profilesResult = await _profileRepository.searchProfiles(
       query: event.query,
       excludeUserId: event.excludeUserId,
     );
-    switch (result) {
+    final snapshotResult = await _friendsRepository.fetchSnapshot(
+      event.excludeUserId,
+    );
+
+    switch (profilesResult) {
       case RequestSuccess(:final data):
-        emit(ContactsLoaded(data));
+        final snapshot = snapshotResult is RequestSuccess<FriendSnapshot>
+            ? snapshotResult.data
+            : (state is ContactsLoaded
+                  ? (state as ContactsLoaded).snapshot
+                  : const FriendSnapshot());
+        emit(ContactsLoaded(data, snapshot: snapshot));
       case RequestFailure(:final failure):
         emit(ContactsFailureState(failure));
       case RequestCancelled():
         break;
     }
+  }
+
+  Future<void> _onSendRequest(
+    FriendRequestSent event,
+    Emitter<ContactsState> emit,
+  ) async {
+    final result = await _friendsRepository.sendRequest(
+      currentUserId: event.currentUserId,
+      targetUserId: event.targetUserId,
+    );
+    if (result is RequestFailure<void>) {
+      emit(ContactsFailureState(result.failure));
+      return;
+    }
+    add(
+      ContactsSearchRequested(
+        query: _lastQuery,
+        excludeUserId: event.currentUserId,
+      ),
+    );
+  }
+
+  Future<void> _onAcceptRequest(
+    FriendRequestAccepted event,
+    Emitter<ContactsState> emit,
+  ) async {
+    final result = await _friendsRepository.acceptRequest(
+      requesterId: event.requesterId,
+    );
+    if (result is RequestFailure<void>) {
+      emit(ContactsFailureState(result.failure));
+      return;
+    }
+    add(
+      ContactsSearchRequested(
+        query: _lastQuery,
+        excludeUserId: event.currentUserId,
+      ),
+    );
+  }
+
+  Future<void> _onRemoveRequest(
+    FriendRequestRemoved event,
+    Emitter<ContactsState> emit,
+  ) async {
+    final result = await _friendsRepository.removeOrCancel(
+      currentUserId: event.currentUserId,
+      otherUserId: event.otherUserId,
+    );
+    if (result is RequestFailure<void>) {
+      emit(ContactsFailureState(result.failure));
+      return;
+    }
+    add(
+      ContactsSearchRequested(
+        query: _lastQuery,
+        excludeUserId: event.currentUserId,
+      ),
+    );
   }
 }

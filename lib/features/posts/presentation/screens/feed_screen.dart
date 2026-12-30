@@ -314,7 +314,9 @@ class _FeedScreenState extends State<FeedScreen> {
                       child: BlocBuilder<ContactsBloc, ContactsState>(
                         builder: (context, state) {
                           final friends = state is ContactsLoaded
-                              ? state.profiles
+                              ? (state.snapshot.acceptedFriends.isNotEmpty
+                                    ? state.snapshot.acceptedFriends
+                                    : state.profiles)
                               : const <UserProfile>[];
 
                           return ListView(
