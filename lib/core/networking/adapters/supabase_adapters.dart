@@ -142,6 +142,10 @@ final class SupabaseStorageAdapter {
           .createSignedUrl(path, expiresInSeconds),
     );
   }
+
+  /// Resolves a public URL for a public bucket (`avatars`, `post-media`).
+  String getPublicUrl({required String bucket, required String path}) =>
+      _gateway.client.storage.from(bucket).getPublicUrl(path);
 }
 
 /// Operation-specific adapter routing Supabase Edge Functions through

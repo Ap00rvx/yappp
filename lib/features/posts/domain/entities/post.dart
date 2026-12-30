@@ -13,6 +13,7 @@ final class Post extends Equatable {
     this.tone = 'Formal',
     this.mediaType = 'text',
     this.durationSeconds,
+    this.imageUrl,
     this.cardColorIndex = 0,
     this.isPending = false,
   });
@@ -26,6 +27,7 @@ final class Post extends Equatable {
   final String tone;
   final String mediaType;
   final int? durationSeconds;
+  final String? imageUrl;
   final int cardColorIndex;
   final DateTime createdAt;
   final bool isPending;
@@ -81,6 +83,7 @@ final class Post extends Equatable {
     tone,
     mediaType,
     durationSeconds,
+    imageUrl,
     cardColorIndex,
     createdAt,
     isPending,

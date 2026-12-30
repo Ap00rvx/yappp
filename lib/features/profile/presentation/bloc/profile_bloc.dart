@@ -27,15 +27,17 @@ final class ProfileUpdateRequested extends ProfileEvent {
     required this.displayName,
     this.username,
     this.bio = '',
+    this.avatarUrl,
   });
 
   final String userId;
   final String displayName;
   final String? username;
   final String bio;
+  final String? avatarUrl;
 
   @override
-  List<Object?> get props => [userId, displayName, username, bio];
+  List<Object?> get props => [userId, displayName, username, bio, avatarUrl];
 }
 
 sealed class ProfileState extends Equatable {
@@ -116,6 +118,7 @@ final class ProfileBloc extends Bloc<ProfileEvent, ProfileState> {
       displayName: event.displayName,
       username: event.username,
       bio: event.bio,
+      avatarUrl: event.avatarUrl,
     );
     switch (result) {
       case RequestSuccess(:final data):

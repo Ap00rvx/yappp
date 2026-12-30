@@ -5,7 +5,9 @@ import 'package:go_router/go_router.dart';
 import '../../../../app/router/app_routes.dart';
 import '../../../../app/theme/app_colors.dart';
 import '../../../../app/theme/app_spacing.dart';
+import '../../../../bootstrap/dependency_injection.dart';
 import '../../../../core/errors/failure_message_mapper.dart';
+import '../../../../core/networking/request_manager/request_result.dart';
 import '../../../../shared/components/app_avatar.dart';
 import '../../../../shared/components/app_button.dart';
 import '../../../../shared/components/app_text_field.dart';
@@ -13,9 +15,10 @@ import '../../../../shared/components/glass_surface.dart';
 import '../../../auth/presentation/bloc/auth_bloc.dart';
 import '../../../auth/presentation/bloc/auth_event.dart';
 import '../../../auth/presentation/bloc/auth_state.dart';
+import '../../../media/data/media_service.dart';
 import '../bloc/profile_bloc.dart';
 
-/// Calm profile editor & account actions screen.
+/// Calm profile editor with avatar photo upload & account actions.
 class ProfileScreen extends StatefulWidget {
   const ProfileScreen({super.key});
 
@@ -29,6 +32,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
   final _bioController = TextEditingController();
   String? _userId;
   bool _hydrated = false;
+  bool _uploadingAvatar = false;
 
   @override
   void initState() {
@@ -48,7 +52,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
     super.dispose();
   }
 
-  void _save() {
+  void _save({String? avatarUrl}) {
     final id = _userId;
     if (id == null) return;
     context.read<ProfileBloc>().add(
@@ -57,8 +61,40 @@ class _ProfileScreenState extends State<ProfileScreen> {
         displayName: _displayNameController.text,
         username: _usernameController.text,
         bio: _bioController.text,
+        avatarUrl: avatarUrl,
       ),
     );
+  }
+
+  Future<void> _pickAndUploadAvatar() async {
+    final id = _userId;
+    if (id == null || _uploadingAvatar || !sl.isRegistered<MediaService>()) {
+      return;
+    }
+    final media = await sl<MediaService>().pickImage(
+      maxWidth: 640,
+      imageQuality: 85,
+    );
+    if (media == null || !mounted) return;
+
+    setState(() => _uploadingAvatar = true);
+    final result = await sl<MediaService>().uploadAvatar(
+      userId: id,
+      media: media,
+    );
+    if (!mounted) return;
+    setState(() => _uploadingAvatar = false);
+
+    switch (result) {
+      case RequestSuccess(:final data):
+        _save(avatarUrl: data);
+      case RequestFailure(:final failure):
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text(FailureMessageMapper.toUserMessage(failure))),
+        );
+      case RequestCancelled():
+        break;
+    }
   }
 
   @override
@@ -100,9 +136,15 @@ class _ProfileScreenState extends State<ProfileScreen> {
             builder: (context, state) {
               final profile = state is ProfileLoaded ? state.profile : null;
               final isSaving = state is ProfileLoaded && state.isSaving;
+              final avatarUrl = profile?.avatarUrl;
 
               return SingleChildScrollView(
-                padding: const EdgeInsets.all(AppSpacing.md),
+                padding: const EdgeInsets.fromLTRB(
+                  AppSpacing.md,
+                  AppSpacing.md,
+                  AppSpacing.md,
+                  100,
+                ),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
@@ -128,10 +170,8 @@ class _ProfileScreenState extends State<ProfileScreen> {
                           tooltip: 'Settings',
                           onPressed: () => context.push(AppRoutes.settingsPath),
                           style: IconButton.styleFrom(
-                            backgroundColor: AppColors.tertiary.withValues(
-                              alpha: 0.16,
-                            ),
-                            foregroundColor: AppColors.tertiary,
+                            backgroundColor: AppColors.primarySoft,
+                            foregroundColor: AppColors.primary,
                           ),
                           icon: const Icon(Icons.settings_outlined),
                         ),
@@ -141,12 +181,51 @@ class _ProfileScreenState extends State<ProfileScreen> {
                     Center(
                       child: Column(
                         children: [
-                          AppAvatar(
-                            initials:
-                                profile?.initials ?? authUser?.initials ?? 'YA',
-                            size: 84,
-                            showRing: true,
-                            isOnline: true,
+                          GestureDetector(
+                            onTap: _pickAndUploadAvatar,
+                            child: Stack(
+                              alignment: Alignment.bottomRight,
+                              children: [
+                                AppAvatar(
+                                  initials:
+                                      profile?.initials ??
+                                      authUser?.initials ??
+                                      'YA',
+                                  imageProvider:
+                                      avatarUrl != null && avatarUrl.isNotEmpty
+                                      ? NetworkImage(avatarUrl)
+                                      : null,
+                                  size: 88,
+                                  showRing: true,
+                                  isOnline: true,
+                                ),
+                                Container(
+                                  width: 28,
+                                  height: 28,
+                                  decoration: BoxDecoration(
+                                    color: AppColors.charcoal,
+                                    shape: BoxShape.circle,
+                                    border: Border.all(
+                                      color: Colors.white,
+                                      width: 2,
+                                    ),
+                                  ),
+                                  child: _uploadingAvatar
+                                      ? const Padding(
+                                          padding: EdgeInsets.all(5),
+                                          child: CircularProgressIndicator(
+                                            strokeWidth: 2,
+                                            color: Colors.white,
+                                          ),
+                                        )
+                                      : const Icon(
+                                          Icons.camera_alt_outlined,
+                                          size: 14,
+                                          color: Colors.white,
+                                        ),
+                                ),
+                              ],
+                            ),
                           ),
                           const SizedBox(height: AppSpacing.sm),
                           Text(
@@ -164,7 +243,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                     ),
                     const SizedBox(height: AppSpacing.lg),
                     GlassSurface(
-                      glowColor: AppColors.tertiary,
+                      glowColor: AppColors.primary,
                       child: Column(
                         children: [
                           AppTextField(

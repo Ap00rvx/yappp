@@ -18,11 +18,13 @@ final class ProfileRepositoryImpl implements ProfileRepository {
     required String displayName,
     String? username,
     String bio = '',
+    String? avatarUrl,
   }) => _remote.updateProfile(
     userId: userId,
     displayName: displayName,
     username: username,
     bio: bio,
+    avatarUrl: avatarUrl,
   );
 
   @override

@@ -25,6 +25,7 @@ final class PostDto {
       tone: (json['tone'] as String?) ?? 'Formal',
       mediaType: (json['media_type'] as String?) ?? 'text',
       durationSeconds: json['duration_seconds'] as int?,
+      imageUrl: json['image_url'] as String?,
       cardColorIndex: (json['card_color_index'] as int?) ?? 0,
       createdAt: createdAtRaw == null
           ? DateTime.now().toUtc()

@@ -35,6 +35,7 @@ final class ProfileRemoteDataSource {
     required String displayName,
     String? username,
     String bio = '',
+    String? avatarUrl,
   }) {
     final trimmedUsername = username?.trim();
     return _dbAdapter.run<UserProfile>(
@@ -51,6 +52,8 @@ final class ProfileRemoteDataSource {
           'bio': bio.trim(),
           if (trimmedUsername != null && trimmedUsername.isNotEmpty)
             'username': trimmedUsername,
+          if (avatarUrl != null && avatarUrl.isNotEmpty)
+            'avatar_url': avatarUrl,
         };
         final row = await client
             .from(SupabaseTables.profiles)

@@ -32,6 +32,7 @@ import '../features/conversations/data/datasources/conversations_remote_datasour
 import '../features/conversations/data/repositories/conversations_repository_impl.dart';
 import '../features/conversations/domain/repositories/conversations_repository.dart';
 import '../features/conversations/presentation/bloc/conversations_bloc.dart';
+import '../features/media/data/media_service.dart';
 import '../features/messaging/data/datasources/messaging_remote_datasource.dart';
 import '../features/messaging/data/repositories/messaging_repository_impl.dart';
 import '../features/messaging/domain/repositories/messaging_repository.dart';
@@ -160,6 +161,12 @@ Future<void> configureDependencies({
         () => SupabaseEdgeAdapter(
           gateway: sl<SupabaseGateway>(),
           requestManager: sl<RequestManager>(),
+        ),
+      )
+      ..registerLazySingleton<MediaService>(
+        () => MediaService(
+          storageAdapter: sl<SupabaseStorageAdapter>(),
+          idGenerator: sl<IdGenerator>(),
         ),
       );
   }

@@ -1,13 +1,17 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:image_picker/image_picker.dart';
 
 import '../../../../app/theme/app_colors.dart';
 import '../../../../app/theme/app_spacing.dart';
+import '../../../../bootstrap/dependency_injection.dart';
 import '../../../../core/errors/failure_message_mapper.dart';
+import '../../../../core/networking/request_manager/request_result.dart';
 import '../../../../shared/components/app_avatar.dart';
 import '../../../auth/presentation/bloc/auth_bloc.dart';
 import '../../../auth/presentation/bloc/auth_state.dart';
 import '../../../contacts/presentation/bloc/contacts_bloc.dart';
+import '../../../media/data/media_service.dart';
 import '../../../profile/domain/entities/user_profile.dart';
 import '../../domain/entities/post.dart';
 import '../bloc/posts_bloc.dart';
@@ -36,6 +40,8 @@ class _FeedScreenState extends State<FeedScreen> {
   static const _tones = ['Formal', 'Casual', 'Thoughtful', 'Voice'];
   int _toneIndex = 0;
   bool _isPlayingSample = false;
+  bool _isUploadingImage = false;
+  PickedMedia? _selectedMedia;
 
   static final List<Post> _seedMoments = [
     Post(
@@ -101,13 +107,46 @@ class _FeedScreenState extends State<FeedScreen> {
     setState(() => _toneIndex = (_toneIndex + 1) % _tones.length);
   }
 
-  void _publishPost() {
+  Future<void> _pickMedia(ImageSource source) async {
+    if (!sl.isRegistered<MediaService>()) return;
+    final picked = await sl<MediaService>().pickImage(source: source);
+    if (picked != null && mounted) {
+      setState(() => _selectedMedia = picked);
+    }
+  }
+
+  Future<void> _publishPost() async {
     final text = _composerController.text.trim();
-    if (text.isEmpty) return;
+    if (text.isEmpty || _isUploadingImage) return;
 
     final authState = context.read<AuthBloc>().state;
     final user = authState is AuthAuthenticated ? authState.user : null;
     if (user == null) return;
+
+    String? imageUrl;
+    final media = _selectedMedia;
+    if (media != null && sl.isRegistered<MediaService>()) {
+      setState(() => _isUploadingImage = true);
+      final upload = await sl<MediaService>().uploadPostImage(
+        userId: user.id,
+        media: media,
+      );
+      if (!mounted) return;
+      setState(() => _isUploadingImage = false);
+      switch (upload) {
+        case RequestSuccess(:final data):
+          imageUrl = data;
+        case RequestFailure(:final failure):
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(
+              content: Text(FailureMessageMapper.toUserMessage(failure)),
+            ),
+          );
+          return;
+        case RequestCancelled():
+          return;
+      }
+    }
 
     final name = user.displayName?.trim().isNotEmpty == true
         ? user.displayName!.trim()
@@ -120,9 +159,12 @@ class _FeedScreenState extends State<FeedScreen> {
         authorHandle: '@${user.email.split('@').first}',
         body: text,
         tone: _tones[_toneIndex],
+        mediaType: imageUrl != null ? 'image' : 'text',
+        imageUrl: imageUrl,
       ),
     );
     _composerController.clear();
+    _selectedMedia = null;
     widget.composerFocusNode.unfocus();
     setState(() {});
   }
@@ -294,6 +336,44 @@ class _FeedScreenState extends State<FeedScreen> {
                               contentPadding: EdgeInsets.zero,
                             ),
                           ),
+                          if (_selectedMedia != null) ...[
+                            const SizedBox(height: AppSpacing.xs),
+                            Stack(
+                              children: [
+                                ClipRRect(
+                                  borderRadius: AppRadii.borderMd,
+                                  child: Image.memory(
+                                    _selectedMedia!.bytes,
+                                    height: 120,
+                                    width: double.infinity,
+                                    fit: BoxFit.cover,
+                                  ),
+                                ),
+                                Positioned(
+                                  top: 6,
+                                  right: 6,
+                                  child: GestureDetector(
+                                    onTap: () =>
+                                        setState(() => _selectedMedia = null),
+                                    child: Container(
+                                      padding: const EdgeInsets.all(4),
+                                      decoration: BoxDecoration(
+                                        color: Colors.black.withValues(
+                                          alpha: 0.6,
+                                        ),
+                                        shape: BoxShape.circle,
+                                      ),
+                                      child: const Icon(
+                                        Icons.close_rounded,
+                                        size: 16,
+                                        color: Colors.white,
+                                      ),
+                                    ),
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ],
                           const SizedBox(height: AppSpacing.xs),
                           Row(
                             children: [
@@ -331,16 +411,19 @@ class _FeedScreenState extends State<FeedScreen> {
                               const Spacer(),
                               IconButton(
                                 visualDensity: VisualDensity.compact,
-                                onPressed: () {},
+                                tooltip: 'Gallery photo',
+                                onPressed: () =>
+                                    _pickMedia(ImageSource.gallery),
                                 icon: const Icon(
-                                  Icons.smart_display_outlined,
+                                  Icons.photo_library_outlined,
                                   color: AppColors.primary,
                                   size: 20,
                                 ),
                               ),
                               IconButton(
                                 visualDensity: VisualDensity.compact,
-                                onPressed: () {},
+                                tooltip: 'Take photo',
+                                onPressed: () => _pickMedia(ImageSource.camera),
                                 icon: const Icon(
                                   Icons.photo_camera_outlined,
                                   color: AppColors.primary,
@@ -350,7 +433,9 @@ class _FeedScreenState extends State<FeedScreen> {
                               if (hasText) ...[
                                 const SizedBox(width: 4),
                                 FilledButton(
-                                  onPressed: _publishPost,
+                                  onPressed: _isUploadingImage
+                                      ? null
+                                      : _publishPost,
                                   style: FilledButton.styleFrom(
                                     backgroundColor: AppColors.charcoal,
                                     foregroundColor: Colors.white,
@@ -361,7 +446,16 @@ class _FeedScreenState extends State<FeedScreen> {
                                     minimumSize: const Size(0, 34),
                                     shape: const StadiumBorder(),
                                   ),
-                                  child: const Text('Post'),
+                                  child: _isUploadingImage
+                                      ? const SizedBox(
+                                          width: 14,
+                                          height: 14,
+                                          child: CircularProgressIndicator(
+                                            strokeWidth: 2,
+                                            color: Colors.white,
+                                          ),
+                                        )
+                                      : const Text('Post'),
                                 ),
                               ],
                             ],
@@ -563,47 +657,77 @@ class _MomentCard extends StatelessWidget {
         AppColors.postCardPalette[post.cardColorIndex %
             AppColors.postCardPalette.length];
     final textTheme = Theme.of(context).textTheme;
+    final hasImage = post.imageUrl != null && post.imageUrl!.isNotEmpty;
 
-    return Container(
-      decoration: BoxDecoration(
-        color: bg,
-        borderRadius: BorderRadius.circular(22),
-        gradient: LinearGradient(
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-          colors: [bg.withValues(alpha: 0.92), bg],
-        ),
-      ),
-      padding: const EdgeInsets.all(14),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
+    return ClipRRect(
+      borderRadius: BorderRadius.circular(22),
+      child: Stack(
+        fit: StackFit.expand,
         children: [
-          Text(
-            post.title.isEmpty ? post.authorName : post.title,
-            maxLines: 2,
-            overflow: TextOverflow.ellipsis,
-            style: textTheme.titleMedium?.copyWith(
-              color: Colors.white,
-              fontWeight: FontWeight.w700,
-              height: 1.15,
+          DecoratedBox(
+            decoration: BoxDecoration(
+              color: bg,
+              gradient: LinearGradient(
+                begin: Alignment.topLeft,
+                end: Alignment.bottomRight,
+                colors: [bg.withValues(alpha: 0.92), bg],
+              ),
             ),
           ),
-          const SizedBox(height: 4),
-          Text(
-            post.formattedDate,
-            style: textTheme.labelSmall?.copyWith(
-              color: Colors.white.withValues(alpha: 0.8),
+          if (hasImage)
+            Image.network(
+              post.imageUrl!,
+              fit: BoxFit.cover,
+              errorBuilder: (_, _, _) => const SizedBox.shrink(),
             ),
-          ),
-          const Spacer(),
-          Text(
-            post.body,
-            maxLines: 2,
-            overflow: TextOverflow.ellipsis,
-            style: textTheme.bodyMedium?.copyWith(
-              color: Colors.white.withValues(alpha: 0.94),
-              fontSize: 12.5,
-              height: 1.25,
+          if (hasImage)
+            DecoratedBox(
+              decoration: BoxDecoration(
+                gradient: LinearGradient(
+                  begin: Alignment.topCenter,
+                  end: Alignment.bottomCenter,
+                  colors: [
+                    Colors.black.withValues(alpha: 0.45),
+                    Colors.black.withValues(alpha: 0.12),
+                    Colors.black.withValues(alpha: 0.58),
+                  ],
+                ),
+              ),
+            ),
+          Padding(
+            padding: const EdgeInsets.all(14),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  post.title.isEmpty ? post.authorName : post.title,
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                  style: textTheme.titleMedium?.copyWith(
+                    color: Colors.white,
+                    fontWeight: FontWeight.w700,
+                    height: 1.15,
+                  ),
+                ),
+                const SizedBox(height: 4),
+                Text(
+                  post.formattedDate,
+                  style: textTheme.labelSmall?.copyWith(
+                    color: Colors.white.withValues(alpha: 0.85),
+                  ),
+                ),
+                const Spacer(),
+                Text(
+                  post.body,
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                  style: textTheme.bodyMedium?.copyWith(
+                    color: Colors.white.withValues(alpha: 0.95),
+                    fontSize: 12.5,
+                    height: 1.25,
+                  ),
+                ),
+              ],
             ),
           ),
         ],

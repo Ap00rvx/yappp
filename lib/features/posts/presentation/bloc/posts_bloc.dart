@@ -28,6 +28,7 @@ final class PostCreateRequested extends PostsEvent {
     this.title = '',
     this.tone = 'Formal',
     this.mediaType = 'text',
+    this.imageUrl,
   });
 
   final String authorId;
@@ -37,6 +38,7 @@ final class PostCreateRequested extends PostsEvent {
   final String body;
   final String tone;
   final String mediaType;
+  final String? imageUrl;
 
   @override
   List<Object?> get props => [
@@ -47,6 +49,7 @@ final class PostCreateRequested extends PostsEvent {
     body,
     tone,
     mediaType,
+    imageUrl,
   ];
 }
 
@@ -138,6 +141,7 @@ final class PostsBloc extends Bloc<PostsEvent, PostsState> {
       body: text,
       tone: event.tone,
       mediaType: event.mediaType,
+      imageUrl: event.imageUrl,
       cardColorIndex: colorIndex,
       createdAt: _clock.now(),
       isPending: true,
@@ -159,6 +163,7 @@ final class PostsBloc extends Bloc<PostsEvent, PostsState> {
       body: text,
       tone: event.tone,
       mediaType: event.mediaType,
+      imageUrl: event.imageUrl,
       cardColorIndex: colorIndex,
     );
 

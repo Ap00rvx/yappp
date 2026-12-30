@@ -39,6 +39,7 @@ final class PostsRemoteDataSource {
     required String body,
     required String tone,
     String mediaType = 'text',
+    String? imageUrl,
     int cardColorIndex = 0,
   }) {
     return _dbAdapter.run<Post>(
@@ -58,6 +59,7 @@ final class PostsRemoteDataSource {
               'body': body.trim(),
               'tone': tone,
               'media_type': mediaType,
+              'image_url': imageUrl,
               'card_color_index': cardColorIndex,
             })
             .select('*, profiles(display_name, username)')

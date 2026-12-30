@@ -9,6 +9,7 @@ abstract interface class ProfileRepository {
     required String displayName,
     String? username,
     String bio = '',
+    String? avatarUrl,
   });
 
   Future<RequestResult<List<UserProfile>>> searchProfiles({

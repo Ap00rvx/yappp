@@ -23,6 +23,7 @@ final class SupabaseBuckets {
 
   static const String avatars = 'avatars';
   static const String chatMedia = 'chat-media';
+  static const String postMedia = 'post-media';
 }
 
 final class SupabaseFunctions {

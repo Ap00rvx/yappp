@@ -12,6 +12,7 @@ abstract interface class PostsRepository {
     required String body,
     required String tone,
     String mediaType = 'text',
+    String? imageUrl,
     int cardColorIndex = 0,
   });
 }
