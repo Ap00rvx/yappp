@@ -125,40 +125,10 @@ final class ConversationsRemoteDataSource {
       ),
       config: const RequestConfig(priority: RequestPriority.high),
       operation: (client) async {
-        final existing = await client
-            .from(SupabaseTables.conversations)
-            .select()
-            .eq('direct_key', directKey)
-            .maybeSingle();
-
-        Map<String, Object?> convRow;
-        if (existing != null) {
-          convRow = existing;
-        } else {
-          convRow = await client
-              .from(SupabaseTables.conversations)
-              .insert({
-                'type': 'direct',
-                'created_by': currentUserId,
-                'direct_key': directKey,
-              })
-              .select()
-              .single();
-
-          final convId = convRow['id']! as String;
-          await client.from(SupabaseTables.conversationMembers).insert([
-            {
-              'conversation_id': convId,
-              'user_id': currentUserId,
-              'role': 'member',
-            },
-            {
-              'conversation_id': convId,
-              'user_id': otherUserId,
-              'role': 'member',
-            },
-          ]);
-        }
+        final raw = await client.rpc<Map<String, Object?>>(
+          'create_or_get_direct_conversation',
+          params: {'p_other_user_id': otherUserId},
+        );
 
         final peerMap = await client
             .from(SupabaseTables.profiles)
@@ -168,9 +138,9 @@ final class ConversationsRemoteDataSource {
         final peer = peerMap == null ? null : ProfileDto.fromJson(peerMap);
 
         return Conversation(
-          id: convRow['id']! as String,
+          id: raw['id']! as String,
           type: ConversationType.direct,
-          title: convRow['title'] as String?,
+          title: raw['title'] as String?,
           otherUser: peer,
         );
       },

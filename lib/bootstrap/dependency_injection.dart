@@ -36,6 +36,10 @@ import '../features/messaging/data/datasources/messaging_remote_datasource.dart'
 import '../features/messaging/data/repositories/messaging_repository_impl.dart';
 import '../features/messaging/domain/repositories/messaging_repository.dart';
 import '../features/messaging/presentation/bloc/messaging_bloc.dart';
+import '../features/posts/data/datasources/posts_remote_datasource.dart';
+import '../features/posts/data/repositories/posts_repository_impl.dart';
+import '../features/posts/domain/repositories/posts_repository.dart';
+import '../features/posts/presentation/bloc/posts_bloc.dart';
 import '../features/profile/data/datasources/profile_remote_datasource.dart';
 import '../features/profile/data/repositories/profile_repository_impl.dart';
 import '../features/profile/domain/repositories/profile_repository.dart';
@@ -58,6 +62,7 @@ Future<void> configureDependencies({
   ProfileRepository? profileRepository,
   ConversationsRepository? conversationsRepository,
   MessagingRepository? messagingRepository,
+  PostsRepository? postsRepository,
   SessionRefresher? sessionRefresher,
   bool reset = false,
 }) async {
@@ -199,6 +204,24 @@ Future<void> configureDependencies({
     sl.registerLazySingleton<MessagingRepository>(
       () => MessagingRepositoryImpl(
         MessagingRemoteDataSource(sl<SupabaseDbAdapter>()),
+      ),
+    );
+  }
+
+  if (postsRepository != null) {
+    sl.registerSingleton<PostsRepository>(postsRepository);
+  } else if (sl.isRegistered<SupabaseDbAdapter>()) {
+    sl.registerLazySingleton<PostsRepository>(
+      () => PostsRepositoryImpl(PostsRemoteDataSource(sl<SupabaseDbAdapter>())),
+    );
+  }
+
+  if (sl.isRegistered<PostsRepository>()) {
+    sl.registerFactory<PostsBloc>(
+      () => PostsBloc(
+        repository: sl<PostsRepository>(),
+        idGenerator: sl<IdGenerator>(),
+        clock: sl<Clock>(),
       ),
     );
   }

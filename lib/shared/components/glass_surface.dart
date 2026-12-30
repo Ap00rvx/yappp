@@ -3,8 +3,7 @@ import 'package:flutter/material.dart';
 import '../../app/theme/app_colors.dart';
 import '../../app/theme/app_spacing.dart';
 
-/// Soft translucent surface with airy 24px corners and delicate hairline border.
-/// Avoids stacked `BackdropFilter` blurs for smooth mid-range Android FPS.
+/// Soft pure-white rounded card surface with delicate elevation shadow.
 class GlassSurface extends StatelessWidget {
   const GlassSurface({
     super.key,
@@ -30,16 +29,14 @@ class GlassSurface extends StatelessWidget {
         color: backgroundColor,
         borderRadius: borderRadius,
         border: Border.all(color: borderColor),
-        boxShadow: glowColor == null
-            ? null
-            : [
-                BoxShadow(
-                  color: glowColor!.withValues(alpha: 0.16),
-                  blurRadius: 34,
-                  spreadRadius: -10,
-                  offset: const Offset(0, 12),
-                ),
-              ],
+        boxShadow: [
+          BoxShadow(
+            color: (glowColor ?? AppColors.charcoal).withValues(alpha: 0.06),
+            blurRadius: 24,
+            spreadRadius: -8,
+            offset: const Offset(0, 8),
+          ),
+        ],
       ),
       child: Padding(padding: padding, child: child),
     );

@@ -1,50 +1,60 @@
 import 'package:flutter/material.dart';
 
-/// Semantic color palette for `yappp` — calm, intimate twilight-dark canvas
-/// paired with soft pastel accents inspired by *Chat, Connect, Create*.
+/// Semantic color palette matching the uploaded *Your Journey With Friends*
+/// concept: airy blush-pink gradient canvas, pure white rounded cards,
+/// crisp charcoal ink, and dusty-rose accents.
 final class AppColors {
   const AppColors._();
 
-  // Calm twilight-slate surface stack
-  static const Color surfaceVoid = Color(0xFF0E0F16);
-  static const Color surfaceBase = Color(0xFF13151F);
-  static const Color surfaceElevated = Color(0xFF1A1D2B);
-  static const Color surfaceOverlay = Color(0xFF232738);
-  static const Color surfaceGlass = Color(0xA61C1F2E);
+  // Light airy blush-to-cream canvas & surfaces
+  static const Color surfaceVoid = Color(0xFFF6F2F4);
+  static const Color surfaceBase = Color(0xFFF8F4F6);
+  static const Color surfaceElevated = Color(0xFFFFFFFF);
+  static const Color surfaceOverlay = Color(0xFFF3E6EC);
+  static const Color surfaceGlass = Color(0xF5FFFFFF);
 
-  // Soft hairline borders
-  static const Color borderSubtle = Color(0x1CFFFFFF);
-  static const Color borderStrong = Color(0x2EFFFFFF);
+  // Subtle borders & dividers
+  static const Color borderSubtle = Color(0x141A181B);
+  static const Color borderStrong = Color(0x241A181B);
 
-  // Warm readable typography
-  static const Color textPrimary = Color(0xFFF7F5F2);
-  static const Color textSecondary = Color(0xFFB5B7C7);
-  static const Color textMuted = Color(0xFF7D8198);
+  // Crisp charcoal typography
+  static const Color textPrimary = Color(0xFF1A181B);
+  static const Color textSecondary = Color(0xFF6B656B);
+  static const Color textMuted = Color(0xFF989098);
 
-  // Calm pastel accents (Chat / Connect / Create)
-  static const Color primary = Color(0xFFC4B5FD); // Soft lavender (Chat)
-  static const Color primaryBright = Color(0xFFD8CEFF);
-  static const Color primaryInk = Color(0xFF1B1530);
+  // Signature blush / dusty-rose & charcoal accents
+  static const Color primary = Color(0xFFC86B8E); // Dusty rose
+  static const Color primaryBright = Color(0xFFE089AA);
+  static const Color primarySoft = Color(0xFFF7E1EA);
+  static const Color primaryInk = Color(0xFFFFFFFF);
 
-  static const Color secondary = Color(0xFFA7E8D8); // Misty mint (Connect)
-  static const Color tertiary = Color(0xFFF9C6C9); // Blush peach (Create)
-  static const Color sky = Color(0xFFB8DAFF); // Soft sky
+  static const Color charcoal = Color(0xFF1A181B);
+  static const Color secondary = Color(0xFF9BB2C4); // Calm dusty blue
+  static const Color tertiary = Color(0xFFA7B5A5); // Soft muted sage
+  static const Color sky = Color(0xFFB8CAD8);
 
   // Semantic status
-  static const Color online = Color(0xFF8CE2BD);
-  static const Color warning = Color(0xFFF8D09B);
-  static const Color danger = Color(0xFFF5A3AC);
+  static const Color online = Color(0xFF39B582);
+  static const Color warning = Color(0xFFE59B3E);
+  static const Color danger = Color(0xFFD95367);
 
   // Message bubbles
-  static const Color outgoingBubbleStart = Color(0xFF9F8CE8);
-  static const Color outgoingBubbleEnd = Color(0xFFC4B5FD);
-  static const Color incomingBubble = Color(0xFF1E2232);
+  static const Color outgoingBubbleStart = Color(0xFF1A181B);
+  static const Color outgoingBubbleEnd = Color(0xFF2D2A30);
+  static const Color incomingBubble = Color(0xFFFFFFFF);
 
-  // Soft tactile gradients
+  // Gradients matching the soft blush header fade
+  static const LinearGradient canvasGradient = LinearGradient(
+    begin: Alignment.topCenter,
+    end: Alignment.bottomCenter,
+    stops: [0.0, 0.34, 1.0],
+    colors: [Color(0xFFF7DAE6), Color(0xFFF7ECF1), Color(0xFFF5F3F4)],
+  );
+
   static const LinearGradient brandGradient = LinearGradient(
     begin: Alignment.topLeft,
     end: Alignment.bottomRight,
-    colors: [Color(0xFFC4B5FD), Color(0xFFA7E8D8)],
+    colors: [Color(0xFF1A181B), Color(0xFF332E36)],
   );
 
   static const LinearGradient outgoingBubbleGradient = LinearGradient(
@@ -56,27 +66,35 @@ final class AppColors {
   static const LinearGradient avatarRingGradient = LinearGradient(
     begin: Alignment.topLeft,
     end: Alignment.bottomRight,
-    colors: [primary, tertiary, secondary],
+    colors: [Color(0xFFE8A4BF), Color(0xFFC86B8E), Color(0xFF9BB2C4)],
   );
 
-  // Calm ambient glows per section
+  // Soft blush ambient glows (for onboarding/auth/empty sections)
   static const RadialGradient heroAmbientGlow = RadialGradient(
     radius: 0.95,
-    colors: [Color(0x33C4B5FD), Color(0x18F9C6C9), Color(0x000E0F16)],
+    colors: [Color(0x88F7CFE0), Color(0x33E9D8F2), Color(0x00F6F2F4)],
   );
 
   static const RadialGradient chatAmbientGlow = RadialGradient(
-    radius: 0.9,
-    colors: [Color(0x3BC4B5FD), Color(0x1AB8DAFF), Color(0x000E0F16)],
+    radius: 0.95,
+    colors: [Color(0x80F6D4E3), Color(0x28D4E2EE), Color(0x00F6F2F4)],
   );
 
   static const RadialGradient connectAmbientGlow = RadialGradient(
-    radius: 0.9,
-    colors: [Color(0x38A7E8D8), Color(0x1AB8DAFF), Color(0x000E0F16)],
+    radius: 0.95,
+    colors: [Color(0x66C7DDE8), Color(0x33F6D8E5), Color(0x00F6F2F4)],
   );
 
   static const RadialGradient createAmbientGlow = RadialGradient(
-    radius: 0.9,
-    colors: [Color(0x3BF9C6C9), Color(0x1AC4B5FD), Color(0x000E0F16)],
+    radius: 0.95,
+    colors: [Color(0x70F7DCE6), Color(0x28DFE6DC), Color(0x00F6F2F4)],
   );
+
+  // Moment grid card colors
+  static const List<Color> postCardPalette = [
+    Color(0xFF6B8196),
+    Color(0xFF9EB4C4),
+    Color(0xFF7D8C85),
+    Color(0xFF8C7B88),
+  ];
 }

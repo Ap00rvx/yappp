@@ -10,11 +10,13 @@ import '../../features/contacts/presentation/bloc/contacts_bloc.dart';
 import '../../features/contacts/presentation/screens/contacts_screen.dart';
 import '../../features/conversations/presentation/bloc/conversations_bloc.dart';
 import '../../features/conversations/presentation/screens/conversations_screen.dart';
+import '../../features/posts/presentation/bloc/posts_bloc.dart';
+import '../../features/posts/presentation/screens/feed_screen.dart';
 import '../../features/profile/presentation/bloc/profile_bloc.dart';
 import '../../features/profile/presentation/screens/profile_screen.dart';
 
-/// Main authenticated shell with calm pill bottom navigation:
-/// **Chat**, **Connect**, and **You**.
+/// Main authenticated shell featuring the floating 3-circle dock + charcoal `+`
+/// action button matching the *Your Journey With Friends* concept.
 class HomeShellScreen extends StatefulWidget {
   const HomeShellScreen({super.key});
 
@@ -24,138 +26,167 @@ class HomeShellScreen extends StatefulWidget {
 
 class _HomeShellScreenState extends State<HomeShellScreen> {
   int _tabIndex = 0;
+  final FocusNode _composerFocusNode = FocusNode();
+
+  @override
+  void dispose() {
+    _composerFocusNode.dispose();
+    super.dispose();
+  }
+
+  void _focusPostComposer() {
+    setState(() => _tabIndex = 0);
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      _composerFocusNode.requestFocus();
+    });
+  }
 
   @override
   Widget build(BuildContext context) {
     return MultiBlocProvider(
       providers: [
+        BlocProvider<PostsBloc>(create: (_) => sl<PostsBloc>()),
         BlocProvider<ConversationsBloc>(create: (_) => sl<ConversationsBloc>()),
         BlocProvider<ContactsBloc>(create: (_) => sl<ContactsBloc>()),
         BlocProvider<ProfileBloc>(create: (_) => sl<ProfileBloc>()),
       ],
       child: Scaffold(
-        body: Column(
+        body: Stack(
           children: [
-            SafeArea(
-              bottom: false,
-              child: ConnectivityBanner(monitor: sl<ConnectivityMonitor>()),
-            ),
-            Expanded(
-              child: IndexedStack(
-                index: _tabIndex,
-                children: [
-                  ConversationsScreen(
-                    onStartNewChat: () => setState(() => _tabIndex = 1),
+            Column(
+              children: [
+                SafeArea(
+                  bottom: false,
+                  child: ConnectivityBanner(monitor: sl<ConnectivityMonitor>()),
+                ),
+                Expanded(
+                  child: IndexedStack(
+                    index: _tabIndex,
+                    children: [
+                      FeedScreen(
+                        onAddFriend: () => setState(() => _tabIndex = 2),
+                        onOpenSearch: () => setState(() => _tabIndex = 2),
+                        composerFocusNode: _composerFocusNode,
+                      ),
+                      ConversationsScreen(
+                        onStartNewChat: () => setState(() => _tabIndex = 2),
+                      ),
+                      const ContactsScreen(),
+                      const ProfileScreen(),
+                    ],
                   ),
-                  const ContactsScreen(),
-                  const ProfileScreen(),
-                ],
-              ),
+                ),
+              ],
             ),
-          ],
-        ),
-        bottomNavigationBar: SafeArea(
-          top: false,
-          child: Padding(
-            padding: const EdgeInsets.fromLTRB(
-              AppSpacing.lg,
-              0,
-              AppSpacing.lg,
-              AppSpacing.sm,
-            ),
-            child: DecoratedBox(
-              decoration: BoxDecoration(
-                color: AppColors.surfaceElevated.withValues(alpha: 0.94),
-                borderRadius: AppRadii.borderPill,
-                border: Border.all(color: AppColors.borderSubtle),
-              ),
-              child: Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
-                child: Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceAround,
-                  children: [
-                    _NavPill(
-                      icon: Icons.chat_bubble_outline_rounded,
-                      activeIcon: Icons.chat_bubble_rounded,
-                      label: 'Chat',
-                      color: AppColors.primary,
-                      selected: _tabIndex == 0,
-                      onTap: () => setState(() => _tabIndex = 0),
-                    ),
-                    _NavPill(
-                      icon: Icons.people_outline_rounded,
-                      activeIcon: Icons.people_rounded,
-                      label: 'Connect',
-                      color: AppColors.secondary,
-                      selected: _tabIndex == 1,
-                      onTap: () => setState(() => _tabIndex = 1),
-                    ),
-                    _NavPill(
-                      icon: Icons.auto_awesome_outlined,
-                      activeIcon: Icons.auto_awesome_rounded,
-                      label: 'You',
-                      color: AppColors.tertiary,
-                      selected: _tabIndex == 2,
-                      onTap: () => setState(() => _tabIndex = 2),
-                    ),
-                  ],
+
+            // Floating bottom dock: 3 circular buttons + standalone charcoal '+'
+            Positioned(
+              left: AppSpacing.md,
+              right: AppSpacing.md,
+              bottom: 0,
+              child: SafeArea(
+                top: false,
+                child: Padding(
+                  padding: const EdgeInsets.only(bottom: AppSpacing.sm),
+                  child: Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    children: [
+                      Row(
+                        children: [
+                          _DockCircleButton(
+                            icon: Icons.view_quilt_rounded,
+                            tooltip: 'Feed',
+                            selected: _tabIndex == 0,
+                            onTap: () => setState(() => _tabIndex = 0),
+                          ),
+                          const SizedBox(width: 8),
+                          _DockCircleButton(
+                            icon: Icons.chat_bubble_rounded,
+                            tooltip: 'Chats',
+                            selected: _tabIndex == 1,
+                            onTap: () => setState(() => _tabIndex = 1),
+                          ),
+                          const SizedBox(width: 8),
+                          _DockCircleButton(
+                            icon: Icons.person_rounded,
+                            tooltip: 'Profile',
+                            selected: _tabIndex == 3,
+                            onTap: () => setState(() => _tabIndex = 3),
+                          ),
+                        ],
+                      ),
+                      GestureDetector(
+                        onTap: _focusPostComposer,
+                        child: Container(
+                          width: 54,
+                          height: 54,
+                          decoration: BoxDecoration(
+                            color: AppColors.charcoal,
+                            shape: BoxShape.circle,
+                            boxShadow: [
+                              BoxShadow(
+                                color: AppColors.charcoal.withValues(
+                                  alpha: 0.24,
+                                ),
+                                blurRadius: 16,
+                                offset: const Offset(0, 6),
+                              ),
+                            ],
+                          ),
+                          child: const Icon(
+                            Icons.add_rounded,
+                            color: Colors.white,
+                            size: 28,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
                 ),
               ),
             ),
-          ),
+          ],
         ),
       ),
     );
   }
 }
 
-class _NavPill extends StatelessWidget {
-  const _NavPill({
+class _DockCircleButton extends StatelessWidget {
+  const _DockCircleButton({
     required this.icon,
-    required this.activeIcon,
-    required this.label,
-    required this.color,
+    required this.tooltip,
     required this.selected,
     required this.onTap,
   });
 
   final IconData icon;
-  final IconData activeIcon;
-  final String label;
-  final Color color;
+  final String tooltip;
   final bool selected;
   final VoidCallback onTap;
 
   @override
   Widget build(BuildContext context) {
-    return GestureDetector(
-      onTap: onTap,
-      behavior: HitTestBehavior.opaque,
-      child: AnimatedContainer(
-        duration: const Duration(milliseconds: 180),
-        padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 10),
-        decoration: BoxDecoration(
-          color: selected ? color.withValues(alpha: 0.18) : Colors.transparent,
-          borderRadius: AppRadii.borderPill,
-        ),
-        child: Row(
-          children: [
-            Icon(
-              selected ? activeIcon : icon,
-              size: 20,
-              color: selected ? color : AppColors.textMuted,
-            ),
-            if (selected) ...[
-              const SizedBox(width: 6),
-              Text(
-                label,
-                style: Theme.of(context).textTheme.labelLarge?.copyWith(
-                  fontSize: 13,
-                  color: AppColors.textPrimary,
-                ),
+    return Tooltip(
+      message: tooltip,
+      child: GestureDetector(
+        onTap: onTap,
+        child: AnimatedContainer(
+          duration: const Duration(milliseconds: 180),
+          width: 52,
+          height: 52,
+          decoration: BoxDecoration(
+            color: selected ? AppColors.primarySoft : Colors.white,
+            shape: BoxShape.circle,
+            boxShadow: [
+              BoxShadow(
+                color: AppColors.charcoal.withValues(alpha: 0.08),
+                blurRadius: 14,
+                offset: const Offset(0, 4),
               ),
             ],
-          ],
+          ),
+          child: Icon(icon, color: AppColors.primary, size: 22),
         ),
       ),
     );

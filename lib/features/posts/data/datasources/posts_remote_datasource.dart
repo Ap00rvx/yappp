@@ -1,0 +1,69 @@
+import '../../../../core/networking/adapters/supabase_adapters.dart';
+import '../../../../core/networking/request_manager/request_models.dart';
+import '../../../../core/networking/request_manager/request_result.dart';
+import '../../../../core/supabase/supabase_tables.dart';
+import '../../domain/entities/post.dart';
+import '../models/post_dto.dart';
+
+final class PostsRemoteDataSource {
+  const PostsRemoteDataSource(this._dbAdapter);
+
+  final SupabaseDbAdapter _dbAdapter;
+
+  Future<RequestResult<List<Post>>> fetchPosts() {
+    return _dbAdapter.run<List<Post>>(
+      metadata: const RequestMetadata(
+        operationName: 'posts.list',
+        operationType: RequestOperationType.supabaseDb,
+        dedupeKey: 'posts.list',
+        featureTag: 'posts',
+      ),
+      config: const RequestConfig(coalesceInFlight: true),
+      operation: (client) async {
+        final rows = await client
+            .from(SupabaseTables.posts)
+            .select('*, profiles(display_name, username)')
+            .isFilter('deleted_at', null)
+            .order('created_at', ascending: false)
+            .limit(40);
+        return rows.map(PostDto.fromJson).toList(growable: false);
+      },
+    );
+  }
+
+  Future<RequestResult<Post>> createPost({
+    required String authorId,
+    required String authorName,
+    required String authorHandle,
+    required String title,
+    required String body,
+    required String tone,
+    String mediaType = 'text',
+    int cardColorIndex = 0,
+  }) {
+    return _dbAdapter.run<Post>(
+      metadata: const RequestMetadata(
+        operationName: 'posts.create',
+        operationType: RequestOperationType.supabaseDb,
+        featureTag: 'posts',
+        isMutation: true,
+      ),
+      config: const RequestConfig(priority: RequestPriority.high),
+      operation: (client) async {
+        final row = await client
+            .from(SupabaseTables.posts)
+            .insert({
+              'author_id': authorId,
+              'title': title.trim(),
+              'body': body.trim(),
+              'tone': tone,
+              'media_type': mediaType,
+              'card_color_index': cardColorIndex,
+            })
+            .select('*, profiles(display_name, username)')
+            .single();
+        return PostDto.fromJson(row);
+      },
+    );
+  }
+}

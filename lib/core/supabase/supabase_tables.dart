@@ -15,6 +15,7 @@ final class SupabaseTables {
   static const String messageReactions = 'message_reactions';
   static const String messageReadReceipts = 'message_read_receipts';
   static const String notifications = 'notifications';
+  static const String posts = 'posts';
 }
 
 final class SupabaseBuckets {

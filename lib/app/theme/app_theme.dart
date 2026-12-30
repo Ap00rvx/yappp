@@ -5,19 +5,17 @@ import 'app_colors.dart';
 import 'app_spacing.dart';
 import 'app_typography.dart';
 
-/// Builds the customized Material 3 dark-first theme for `yappp`.
+/// Builds the Material 3 blush-pastel theme for `yappp`.
 final class AppTheme {
   const AppTheme._();
 
-  static ThemeData dark() {
-    const colorScheme = ColorScheme.dark(
+  static ThemeData light() {
+    const colorScheme = ColorScheme.light(
       primary: AppColors.primary,
-      onPrimary: AppColors.textPrimary,
       secondary: AppColors.secondary,
-      onSecondary: AppColors.surfaceVoid,
+      onSecondary: AppColors.charcoal,
       tertiary: AppColors.tertiary,
       error: AppColors.danger,
-      onError: AppColors.textPrimary,
       surface: AppColors.surfaceBase,
       onSurface: AppColors.textPrimary,
       surfaceContainerHighest: AppColors.surfaceOverlay,
@@ -26,7 +24,7 @@ final class AppTheme {
 
     return ThemeData(
       useMaterial3: true,
-      brightness: Brightness.dark,
+      brightness: Brightness.light,
       colorScheme: colorScheme,
       scaffoldBackgroundColor: AppColors.surfaceVoid,
       textTheme: AppTypography.textTheme,
@@ -37,7 +35,7 @@ final class AppTheme {
         elevation: 0,
         scrolledUnderElevation: 0,
         centerTitle: false,
-        systemOverlayStyle: SystemUiOverlayStyle.light,
+        systemOverlayStyle: SystemUiOverlayStyle.dark,
       ),
       dividerTheme: const DividerThemeData(
         color: AppColors.borderSubtle,
@@ -64,7 +62,7 @@ final class AppTheme {
         ),
         focusedBorder: const OutlineInputBorder(
           borderRadius: AppRadii.borderMd,
-          borderSide: BorderSide(color: AppColors.primaryBright, width: 1.4),
+          borderSide: BorderSide(color: AppColors.primary, width: 1.4),
         ),
         errorBorder: const OutlineInputBorder(
           borderRadius: AppRadii.borderMd,
@@ -76,8 +74,8 @@ final class AppTheme {
         ),
       ),
       snackBarTheme: const SnackBarThemeData(
-        backgroundColor: AppColors.surfaceOverlay,
-        contentTextStyle: TextStyle(color: AppColors.textPrimary),
+        backgroundColor: AppColors.charcoal,
+        contentTextStyle: TextStyle(color: Colors.white),
         behavior: SnackBarBehavior.floating,
         shape: RoundedRectangleBorder(borderRadius: AppRadii.borderMd),
       ),
@@ -92,4 +90,7 @@ final class AppTheme {
       ),
     );
   }
+
+  /// Alias retained for callers while transitioning.
+  static ThemeData dark() => light();
 }
