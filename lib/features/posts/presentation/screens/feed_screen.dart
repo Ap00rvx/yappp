@@ -22,6 +22,7 @@ import '../../../profile/domain/entities/user_profile.dart';
 import '../../../profile/presentation/bloc/profile_bloc.dart';
 import '../../domain/entities/post.dart';
 import '../bloc/posts_bloc.dart';
+import '../widgets/gentle_prompt_banner.dart';
 
 /// Home feed screen faithfully styled after *Your Journey With Friends*:
 /// blush-pink gradient canvas, horizontal friends row, inline "Start a post"
@@ -273,425 +274,460 @@ class _FeedScreenState extends State<FeedScreen> {
               );
             }
           },
-          child: CustomScrollView(
-            slivers: [
-              SliverPadding(
-                padding: const EdgeInsets.fromLTRB(
-                  AppSpacing.md,
-                  AppSpacing.sm,
-                  AppSpacing.md,
-                  110,
-                ),
-                sliver: SliverList.list(
-                  children: [
-                    // Header row
-                    Row(
-                      children: [
-                        BlocBuilder<ProfileBloc, ProfileState>(
-                          builder: (context, profileState) {
-                            final profile = profileState is ProfileLoaded
-                                ? profileState.profile
-                                : null;
-                            final url = profile?.avatarUrl;
-                            return AppAvatar(
-                              initials:
-                                  profile?.initials ?? user?.initials ?? 'YA',
-                              imageProvider: url != null && url.isNotEmpty
-                                  ? NetworkImage(url)
-                                  : null,
-                              size: 50,
-                            );
-                          },
-                        ),
-                        const SizedBox(width: AppSpacing.sm),
-                        Expanded(
-                          child: Text(
-                            'Your Journey\nWith Friends',
-                            style: textTheme.headlineSmall?.copyWith(
-                              height: 1.12,
-                              fontWeight: FontWeight.w800,
-                              color: AppColors.textPrimary,
+          child: RefreshIndicator(
+            color: AppColors.primary,
+            backgroundColor: Colors.white,
+            onRefresh: () async {
+              final postsBloc = context.read<PostsBloc>();
+              final authState = context.read<AuthBloc>().state;
+              postsBloc.add(const PostsLoadRequested());
+              if (authState is AuthAuthenticated) {
+                context.read<ContactsBloc>().add(
+                  ContactsSearchRequested(
+                    query: '',
+                    excludeUserId: authState.user.id,
+                  ),
+                );
+              }
+              await postsBloc.stream
+                  .firstWhere((s) => !s.isLoading)
+                  .timeout(
+                    const Duration(seconds: 6),
+                    onTimeout: () => postsBloc.state,
+                  );
+            },
+            child: CustomScrollView(
+              physics: const AlwaysScrollableScrollPhysics(),
+              slivers: [
+                SliverPadding(
+                  padding: const EdgeInsets.fromLTRB(
+                    AppSpacing.md,
+                    AppSpacing.sm,
+                    AppSpacing.md,
+                    110,
+                  ),
+                  sliver: SliverList.list(
+                    children: [
+                      // Header row
+                      Row(
+                        children: [
+                          BlocBuilder<ProfileBloc, ProfileState>(
+                            builder: (context, profileState) {
+                              final profile = profileState is ProfileLoaded
+                                  ? profileState.profile
+                                  : null;
+                              final url = profile?.avatarUrl;
+                              return AppAvatar(
+                                initials:
+                                    profile?.initials ?? user?.initials ?? 'YA',
+                                imageProvider: url != null && url.isNotEmpty
+                                    ? NetworkImage(url)
+                                    : null,
+                                size: 50,
+                              );
+                            },
+                          ),
+                          const SizedBox(width: AppSpacing.sm),
+                          Expanded(
+                            child: Text(
+                              'Your Journey\nWith Friends',
+                              style: textTheme.headlineSmall?.copyWith(
+                                height: 1.12,
+                                fontWeight: FontWeight.w800,
+                                color: AppColors.textPrimary,
+                              ),
                             ),
                           ),
-                        ),
-                        _CircleIconButton(
-                          icon: Icons.search_rounded,
-                          iconColor: AppColors.primary,
-                          tooltip: 'Search friends',
-                          onPressed: widget.onOpenSearch,
-                        ),
-                      ],
-                    ),
-                    const SizedBox(height: AppSpacing.lg),
-
-                    // Friends strip
-                    SizedBox(
-                      height: 88,
-                      child: BlocBuilder<ContactsBloc, ContactsState>(
-                        builder: (context, state) {
-                          final friends = state is ContactsLoaded
-                              ? (state.snapshot.acceptedFriends.isNotEmpty
-                                    ? state.snapshot.acceptedFriends
-                                    : state.profiles)
-                              : const <UserProfile>[];
-
-                          return ListView(
-                            scrollDirection: Axis.horizontal,
-                            children: [
-                              _FriendChip(
-                                label: 'Add Friend',
-                                child: GestureDetector(
-                                  onTap: widget.onAddFriend,
-                                  child: Container(
-                                    width: 58,
-                                    height: 58,
-                                    decoration: const BoxDecoration(
-                                      color: Colors.white,
-                                      shape: BoxShape.circle,
-                                    ),
-                                    child: const Icon(
-                                      Icons.add_rounded,
-                                      color: AppColors.primary,
-                                      size: 28,
-                                    ),
-                                  ),
-                                ),
-                              ),
-                              for (final friend in friends)
-                                Padding(
-                                  padding: const EdgeInsets.only(left: 12),
-                                  child: _FriendChip(
-                                    label: friend.effectiveName
-                                        .split(' ')
-                                        .first,
-                                    child: AppAvatar(
-                                      initials: friend.initials,
-                                      imageProvider:
-                                          friend.avatarUrl != null &&
-                                              friend.avatarUrl!.isNotEmpty
-                                          ? NetworkImage(friend.avatarUrl!)
-                                          : null,
-                                      size: 58,
-                                      isOnline: friend.isOnline,
-                                    ),
-                                  ),
-                                ),
-                              if (friends.isEmpty)
-                                for (final sample in const [
-                                  ('Adzana', 'AD'),
-                                  ('Feera', 'FE'),
-                                  ('Kevin', 'KE'),
-                                  ('Laila', 'LA'),
-                                  ('Fernando', 'FN'),
-                                ])
-                                  Padding(
-                                    padding: const EdgeInsets.only(left: 12),
-                                    child: _FriendChip(
-                                      label: sample.$1,
-                                      child: AppAvatar(
-                                        initials: sample.$2,
-                                        size: 58,
-                                      ),
-                                    ),
-                                  ),
-                            ],
-                          );
-                        },
-                      ),
-                    ),
-                    const SizedBox(height: AppSpacing.md),
-
-                    // "Start a post" composer card
-                    Container(
-                      decoration: BoxDecoration(
-                        color: Colors.white,
-                        borderRadius: BorderRadius.circular(24),
-                        boxShadow: [
-                          BoxShadow(
-                            color: AppColors.charcoal.withValues(alpha: 0.05),
-                            blurRadius: 20,
-                            offset: const Offset(0, 8),
+                          _CircleIconButton(
+                            icon: Icons.search_rounded,
+                            iconColor: AppColors.primary,
+                            tooltip: 'Search friends',
+                            onPressed: widget.onOpenSearch,
                           ),
                         ],
                       ),
-                      padding: const EdgeInsets.fromLTRB(18, 14, 14, 12),
-                      child: Column(
-                        children: [
-                          TextField(
-                            controller: _composerController,
-                            focusNode: widget.composerFocusNode,
-                            minLines: 2,
-                            maxLines: 5,
-                            onChanged: (_) => setState(() {}),
-                            style: textTheme.bodyLarge?.copyWith(
-                              color: AppColors.textPrimary,
-                            ),
-                            decoration: InputDecoration(
-                              hintText: 'Start a post',
-                              hintStyle: textTheme.titleMedium?.copyWith(
-                                color: AppColors.textSecondary,
-                                fontWeight: FontWeight.w500,
-                              ),
-                              filled: false,
-                              border: InputBorder.none,
-                              enabledBorder: InputBorder.none,
-                              focusedBorder: InputBorder.none,
-                              contentPadding: EdgeInsets.zero,
-                            ),
-                          ),
-                          if (_selectedMedia != null) ...[
-                            const SizedBox(height: AppSpacing.xs),
-                            Stack(
+                      const SizedBox(height: AppSpacing.lg),
+
+                      // Friends strip
+                      SizedBox(
+                        height: 88,
+                        child: BlocBuilder<ContactsBloc, ContactsState>(
+                          builder: (context, state) {
+                            final friends = state is ContactsLoaded
+                                ? (state.snapshot.acceptedFriends.isNotEmpty
+                                      ? state.snapshot.acceptedFriends
+                                      : state.profiles)
+                                : const <UserProfile>[];
+
+                            return ListView(
+                              scrollDirection: Axis.horizontal,
                               children: [
-                                ClipRRect(
-                                  borderRadius: AppRadii.borderMd,
-                                  child: Image.memory(
-                                    _selectedMedia!.bytes,
-                                    height: 120,
-                                    width: double.infinity,
-                                    fit: BoxFit.cover,
-                                  ),
-                                ),
-                                Positioned(
-                                  top: 6,
-                                  right: 6,
+                                _FriendChip(
+                                  label: 'Add Friend',
                                   child: GestureDetector(
-                                    onTap: () =>
-                                        setState(() => _selectedMedia = null),
+                                    onTap: widget.onAddFriend,
                                     child: Container(
-                                      padding: const EdgeInsets.all(4),
-                                      decoration: BoxDecoration(
-                                        color: Colors.black.withValues(
-                                          alpha: 0.6,
-                                        ),
+                                      width: 58,
+                                      height: 58,
+                                      decoration: const BoxDecoration(
+                                        color: Colors.white,
                                         shape: BoxShape.circle,
                                       ),
                                       child: const Icon(
-                                        Icons.close_rounded,
-                                        size: 16,
-                                        color: Colors.white,
+                                        Icons.add_rounded,
+                                        color: AppColors.primary,
+                                        size: 28,
                                       ),
                                     ),
                                   ),
                                 ),
-                              ],
-                            ),
-                          ],
-                          if (_isRecording) ...[
-                            const SizedBox(height: AppSpacing.xs),
-                            Container(
-                              padding: const EdgeInsets.symmetric(
-                                horizontal: 12,
-                                vertical: 8,
-                              ),
-                              decoration: const BoxDecoration(
-                                color: AppColors.primarySoft,
-                                borderRadius: AppRadii.borderPill,
-                              ),
-                              child: Row(
-                                children: [
-                                  const Icon(
-                                    Icons.graphic_eq_rounded,
-                                    color: AppColors.danger,
-                                    size: 18,
-                                  ),
-                                  const SizedBox(width: 8),
-                                  Text(
-                                    'Recording… 0:${_recordSeconds.toString().padLeft(2, '0')}',
-                                    style: textTheme.labelLarge?.copyWith(
-                                      color: AppColors.textPrimary,
-                                      fontSize: 13,
+                                for (final friend in friends)
+                                  Padding(
+                                    padding: const EdgeInsets.only(left: 12),
+                                    child: _FriendChip(
+                                      label: friend.effectiveName
+                                          .split(' ')
+                                          .first,
+                                      child: AppAvatar(
+                                        initials: friend.initials,
+                                        imageProvider:
+                                            friend.avatarUrl != null &&
+                                                friend.avatarUrl!.isNotEmpty
+                                            ? NetworkImage(friend.avatarUrl!)
+                                            : null,
+                                        size: 58,
+                                        isOnline: friend.isOnline,
+                                      ),
                                     ),
                                   ),
-                                  const Spacer(),
-                                  TextButton(
-                                    onPressed: _toggleRecording,
-                                    child: const Text('Stop'),
+                                if (friends.isEmpty)
+                                  for (final sample in const [
+                                    ('Adzana', 'AD'),
+                                    ('Feera', 'FE'),
+                                    ('Kevin', 'KE'),
+                                    ('Laila', 'LA'),
+                                    ('Fernando', 'FN'),
+                                  ])
+                                    Padding(
+                                      padding: const EdgeInsets.only(left: 12),
+                                      child: _FriendChip(
+                                        label: sample.$1,
+                                        child: AppAvatar(
+                                          initials: sample.$2,
+                                          size: 58,
+                                        ),
+                                      ),
+                                    ),
+                              ],
+                            );
+                          },
+                        ),
+                      ),
+                      const SizedBox(height: AppSpacing.md),
+
+                      // Gentle typewriter prompt banner
+                      GentlePromptBanner(
+                        onTapPrompt: (_) {
+                          widget.composerFocusNode.requestFocus();
+                        },
+                      ),
+                      const SizedBox(height: AppSpacing.xs),
+
+                      // "Start a post" composer card
+                      Container(
+                        decoration: BoxDecoration(
+                          color: Colors.white,
+                          borderRadius: BorderRadius.circular(24),
+                          boxShadow: [
+                            BoxShadow(
+                              color: AppColors.charcoal.withValues(alpha: 0.05),
+                              blurRadius: 20,
+                              offset: const Offset(0, 8),
+                            ),
+                          ],
+                        ),
+                        padding: const EdgeInsets.fromLTRB(18, 14, 14, 12),
+                        child: Column(
+                          children: [
+                            TextField(
+                              controller: _composerController,
+                              focusNode: widget.composerFocusNode,
+                              minLines: 2,
+                              maxLines: 5,
+                              onChanged: (_) => setState(() {}),
+                              style: textTheme.bodyLarge?.copyWith(
+                                color: AppColors.textPrimary,
+                              ),
+                              decoration: InputDecoration(
+                                hintText: 'Start a post',
+                                hintStyle: textTheme.titleMedium?.copyWith(
+                                  color: AppColors.textSecondary,
+                                  fontWeight: FontWeight.w500,
+                                ),
+                                filled: false,
+                                border: InputBorder.none,
+                                enabledBorder: InputBorder.none,
+                                focusedBorder: InputBorder.none,
+                                contentPadding: EdgeInsets.zero,
+                              ),
+                            ),
+                            if (_selectedMedia != null) ...[
+                              const SizedBox(height: AppSpacing.xs),
+                              Stack(
+                                children: [
+                                  ClipRRect(
+                                    borderRadius: AppRadii.borderMd,
+                                    child: Image.memory(
+                                      _selectedMedia!.bytes,
+                                      height: 120,
+                                      width: double.infinity,
+                                      fit: BoxFit.cover,
+                                    ),
+                                  ),
+                                  Positioned(
+                                    top: 6,
+                                    right: 6,
+                                    child: GestureDetector(
+                                      onTap: () =>
+                                          setState(() => _selectedMedia = null),
+                                      child: Container(
+                                        padding: const EdgeInsets.all(4),
+                                        decoration: BoxDecoration(
+                                          color: Colors.black.withValues(
+                                            alpha: 0.6,
+                                          ),
+                                          shape: BoxShape.circle,
+                                        ),
+                                        child: const Icon(
+                                          Icons.close_rounded,
+                                          size: 16,
+                                          color: Colors.white,
+                                        ),
+                                      ),
+                                    ),
                                   ),
                                 ],
                               ),
-                            ),
-                          ] else if (_recordedVoice != null) ...[
+                            ],
+                            if (_isRecording) ...[
+                              const SizedBox(height: AppSpacing.xs),
+                              Container(
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 12,
+                                  vertical: 8,
+                                ),
+                                decoration: const BoxDecoration(
+                                  color: AppColors.primarySoft,
+                                  borderRadius: AppRadii.borderPill,
+                                ),
+                                child: Row(
+                                  children: [
+                                    const Icon(
+                                      Icons.graphic_eq_rounded,
+                                      color: AppColors.danger,
+                                      size: 18,
+                                    ),
+                                    const SizedBox(width: 8),
+                                    Text(
+                                      'Recording… 0:${_recordSeconds.toString().padLeft(2, '0')}',
+                                      style: textTheme.labelLarge?.copyWith(
+                                        color: AppColors.textPrimary,
+                                        fontSize: 13,
+                                      ),
+                                    ),
+                                    const Spacer(),
+                                    TextButton(
+                                      onPressed: _toggleRecording,
+                                      child: const Text('Stop'),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                            ] else if (_recordedVoice != null) ...[
+                              const SizedBox(height: AppSpacing.xs),
+                              VoiceNotePlayer(
+                                bytes: _recordedVoice!.bytes,
+                                durationSeconds:
+                                    _recordedVoice!.durationSeconds,
+                              ),
+                            ],
                             const SizedBox(height: AppSpacing.xs),
-                            VoiceNotePlayer(
-                              bytes: _recordedVoice!.bytes,
-                              durationSeconds: _recordedVoice!.durationSeconds,
+                            Row(
+                              children: [
+                                GestureDetector(
+                                  onTap: _cycleTone,
+                                  child: Container(
+                                    padding: const EdgeInsets.symmetric(
+                                      horizontal: 12,
+                                      vertical: 6,
+                                    ),
+                                    decoration: const BoxDecoration(
+                                      color: AppColors.primarySoft,
+                                      borderRadius: AppRadii.borderPill,
+                                    ),
+                                    child: Row(
+                                      mainAxisSize: MainAxisSize.min,
+                                      children: [
+                                        const Icon(
+                                          Icons.auto_awesome_rounded,
+                                          size: 14,
+                                          color: AppColors.primary,
+                                        ),
+                                        const SizedBox(width: 6),
+                                        Text(
+                                          _tones[_toneIndex],
+                                          style: textTheme.labelSmall?.copyWith(
+                                            color: AppColors.primary,
+                                            fontWeight: FontWeight.w600,
+                                          ),
+                                        ),
+                                      ],
+                                    ),
+                                  ),
+                                ),
+                                const Spacer(),
+                                IconButton(
+                                  visualDensity: VisualDensity.compact,
+                                  tooltip: 'Gallery photo',
+                                  onPressed: () =>
+                                      _pickMedia(ImageSource.gallery),
+                                  icon: const Icon(
+                                    Icons.photo_library_outlined,
+                                    color: AppColors.primary,
+                                    size: 20,
+                                  ),
+                                ),
+                                IconButton(
+                                  visualDensity: VisualDensity.compact,
+                                  tooltip: _isRecording
+                                      ? 'Stop recording'
+                                      : 'Record voice note',
+                                  onPressed: _toggleRecording,
+                                  icon: Icon(
+                                    _isRecording
+                                        ? Icons.stop_circle_outlined
+                                        : Icons.mic_none_rounded,
+                                    color: _isRecording
+                                        ? AppColors.danger
+                                        : AppColors.primary,
+                                    size: 21,
+                                  ),
+                                ),
+                                IconButton(
+                                  visualDensity: VisualDensity.compact,
+                                  tooltip: 'Take photo',
+                                  onPressed: () =>
+                                      _pickMedia(ImageSource.camera),
+                                  icon: const Icon(
+                                    Icons.photo_camera_outlined,
+                                    color: AppColors.primary,
+                                    size: 20,
+                                  ),
+                                ),
+                                if (hasContent) ...[
+                                  const SizedBox(width: 4),
+                                  FilledButton(
+                                    onPressed: _isUploadingImage
+                                        ? null
+                                        : _publishPost,
+                                    style: FilledButton.styleFrom(
+                                      backgroundColor: AppColors.charcoal,
+                                      foregroundColor: Colors.white,
+                                      padding: const EdgeInsets.symmetric(
+                                        horizontal: 16,
+                                        vertical: 8,
+                                      ),
+                                      minimumSize: const Size(0, 34),
+                                      shape: const StadiumBorder(),
+                                    ),
+                                    child: _isUploadingImage
+                                        ? const SizedBox(
+                                            width: 14,
+                                            height: 14,
+                                            child: CircularProgressIndicator(
+                                              strokeWidth: 2,
+                                              color: Colors.white,
+                                            ),
+                                          )
+                                        : const Text('Post'),
+                                  ),
+                                ],
+                              ],
                             ),
                           ],
-                          const SizedBox(height: AppSpacing.xs),
-                          Row(
-                            children: [
-                              GestureDetector(
-                                onTap: _cycleTone,
-                                child: Container(
-                                  padding: const EdgeInsets.symmetric(
-                                    horizontal: 12,
-                                    vertical: 6,
-                                  ),
-                                  decoration: const BoxDecoration(
-                                    color: AppColors.primarySoft,
-                                    borderRadius: AppRadii.borderPill,
-                                  ),
-                                  child: Row(
-                                    mainAxisSize: MainAxisSize.min,
-                                    children: [
-                                      const Icon(
-                                        Icons.auto_awesome_rounded,
-                                        size: 14,
-                                        color: AppColors.primary,
-                                      ),
-                                      const SizedBox(width: 6),
-                                      Text(
-                                        _tones[_toneIndex],
-                                        style: textTheme.labelSmall?.copyWith(
-                                          color: AppColors.primary,
-                                          fontWeight: FontWeight.w600,
-                                        ),
-                                      ),
-                                    ],
-                                  ),
-                                ),
-                              ),
-                              const Spacer(),
-                              IconButton(
-                                visualDensity: VisualDensity.compact,
-                                tooltip: 'Gallery photo',
-                                onPressed: () =>
-                                    _pickMedia(ImageSource.gallery),
-                                icon: const Icon(
-                                  Icons.photo_library_outlined,
-                                  color: AppColors.primary,
-                                  size: 20,
-                                ),
-                              ),
-                              IconButton(
-                                visualDensity: VisualDensity.compact,
-                                tooltip: _isRecording
-                                    ? 'Stop recording'
-                                    : 'Record voice note',
-                                onPressed: _toggleRecording,
-                                icon: Icon(
-                                  _isRecording
-                                      ? Icons.stop_circle_outlined
-                                      : Icons.mic_none_rounded,
-                                  color: _isRecording
-                                      ? AppColors.danger
-                                      : AppColors.primary,
-                                  size: 21,
-                                ),
-                              ),
-                              IconButton(
-                                visualDensity: VisualDensity.compact,
-                                tooltip: 'Take photo',
-                                onPressed: () => _pickMedia(ImageSource.camera),
-                                icon: const Icon(
-                                  Icons.photo_camera_outlined,
-                                  color: AppColors.primary,
-                                  size: 20,
-                                ),
-                              ),
-                              if (hasContent) ...[
-                                const SizedBox(width: 4),
-                                FilledButton(
-                                  onPressed: _isUploadingImage
-                                      ? null
-                                      : _publishPost,
-                                  style: FilledButton.styleFrom(
-                                    backgroundColor: AppColors.charcoal,
-                                    foregroundColor: Colors.white,
-                                    padding: const EdgeInsets.symmetric(
-                                      horizontal: 16,
-                                      vertical: 8,
-                                    ),
-                                    minimumSize: const Size(0, 34),
-                                    shape: const StadiumBorder(),
-                                  ),
-                                  child: _isUploadingImage
-                                      ? const SizedBox(
-                                          width: 14,
-                                          height: 14,
-                                          child: CircularProgressIndicator(
-                                            strokeWidth: 2,
-                                            color: Colors.white,
-                                          ),
-                                        )
-                                      : const Text('Post'),
-                                ),
-                              ],
-                            ],
-                          ),
-                        ],
+                        ),
                       ),
-                    ),
-                    const SizedBox(height: AppSpacing.lg),
+                      const SizedBox(height: AppSpacing.lg),
 
-                    // Chronological feed (newest first): audio-only posts as
-                    // full-width rows inline with bento clusters of visual posts.
-                    BlocBuilder<PostsBloc, PostsState>(
-                      builder: (context, state) {
-                        final allPosts = List<Post>.of(
-                          state.posts.isNotEmpty ? state.posts : _seedMoments,
-                        )..sort((a, b) => b.createdAt.compareTo(a.createdAt));
+                      // Chronological feed (newest first): audio-only posts as
+                      // full-width rows inline with bento clusters of visual posts.
+                      BlocBuilder<PostsBloc, PostsState>(
+                        builder: (context, state) {
+                          final allPosts = List<Post>.of(
+                            state.posts.isNotEmpty ? state.posts : _seedMoments,
+                          )..sort((a, b) => b.createdAt.compareTo(a.createdAt));
 
-                        final hasAnyAudio = allPosts.any(
-                          (p) =>
-                              p.audioUrl != null &&
-                              (p.imageUrl == null || p.imageUrl!.isEmpty),
-                        );
+                          final hasAnyAudio = allPosts.any(
+                            (p) =>
+                                p.audioUrl != null &&
+                                (p.imageUrl == null || p.imageUrl!.isEmpty),
+                          );
 
-                        final sections = <Widget>[];
-                        final visualBuffer = <Post>[];
+                          final sections = <Widget>[];
+                          final visualBuffer = <Post>[];
 
-                        void flushVisuals() {
-                          if (visualBuffer.isEmpty) return;
-                          sections
-                            ..add(
-                              _BentoPostsGrid(
-                                posts: List<Post>.of(visualBuffer),
-                              ),
-                            )
-                            ..add(const SizedBox(height: AppSpacing.lg));
-                          visualBuffer.clear();
-                        }
-
-                        if (!hasAnyAudio && state.posts.isEmpty) {
-                          sections
-                            ..add(
-                              _FeaturedSampleVoiceRow(
-                                isPlaying: _isPlayingSample,
-                                onToggle: () => setState(
-                                  () => _isPlayingSample = !_isPlayingSample,
-                                ),
-                              ),
-                            )
-                            ..add(const SizedBox(height: AppSpacing.lg));
-                        }
-
-                        for (final post in allPosts) {
-                          final isAudioOnly =
-                              post.audioUrl != null &&
-                              (post.imageUrl == null || post.imageUrl!.isEmpty);
-                          if (isAudioOnly) {
-                            flushVisuals();
+                          void flushVisuals() {
+                            if (visualBuffer.isEmpty) return;
                             sections
-                              ..add(_VoicePostRow(post: post))
+                              ..add(
+                                _BentoPostsGrid(
+                                  posts: List<Post>.of(visualBuffer),
+                                ),
+                              )
                               ..add(const SizedBox(height: AppSpacing.lg));
-                          } else {
-                            visualBuffer.add(post);
+                            visualBuffer.clear();
                           }
-                        }
-                        flushVisuals();
 
-                        return Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: sections,
-                        );
-                      },
-                    ),
-                  ],
+                          if (!hasAnyAudio && state.posts.isEmpty) {
+                            sections
+                              ..add(
+                                _FeaturedSampleVoiceRow(
+                                  isPlaying: _isPlayingSample,
+                                  onToggle: () => setState(
+                                    () => _isPlayingSample = !_isPlayingSample,
+                                  ),
+                                ),
+                              )
+                              ..add(const SizedBox(height: AppSpacing.lg));
+                          }
+
+                          for (final post in allPosts) {
+                            final isAudioOnly =
+                                post.audioUrl != null &&
+                                (post.imageUrl == null ||
+                                    post.imageUrl!.isEmpty);
+                            if (isAudioOnly) {
+                              flushVisuals();
+                              sections
+                                ..add(_VoicePostRow(post: post))
+                                ..add(const SizedBox(height: AppSpacing.lg));
+                            } else {
+                              visualBuffer.add(post);
+                            }
+                          }
+                          flushVisuals();
+
+                          return Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: sections,
+                          );
+                        },
+                      ),
+                    ],
+                  ),
                 ),
-              ),
-            ],
+              ],
+            ),
           ),
         ),
       ),
