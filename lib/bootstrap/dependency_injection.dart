@@ -35,12 +35,19 @@ import '../features/conversations/data/datasources/conversations_remote_datasour
 import '../features/conversations/data/repositories/conversations_repository_impl.dart';
 import '../features/conversations/domain/repositories/conversations_repository.dart';
 import '../features/conversations/presentation/bloc/conversations_bloc.dart';
+import '../features/groups/data/datasources/groups_remote_datasource.dart';
+import '../features/groups/data/repositories/groups_repository_impl.dart';
+import '../features/groups/domain/repositories/groups_repository.dart';
 import '../features/media/data/media_service.dart';
 import '../features/media/data/voice_note_service.dart';
 import '../features/messaging/data/datasources/messaging_remote_datasource.dart';
 import '../features/messaging/data/repositories/messaging_repository_impl.dart';
 import '../features/messaging/domain/repositories/messaging_repository.dart';
 import '../features/messaging/presentation/bloc/messaging_bloc.dart';
+import '../features/notifications/data/datasources/notifications_remote_datasource.dart';
+import '../features/notifications/data/repositories/notifications_repository_impl.dart';
+import '../features/notifications/domain/repositories/notifications_repository.dart';
+import '../features/notifications/presentation/bloc/notifications_bloc.dart';
 import '../features/posts/data/datasources/posts_remote_datasource.dart';
 import '../features/posts/data/repositories/posts_repository_impl.dart';
 import '../features/posts/domain/repositories/posts_repository.dart';
@@ -279,6 +286,26 @@ Future<void> configureDependencies({
         profileRepository: sl<ProfileRepository>(),
         friendsRepository: sl<FriendsRepository>(),
       ),
+    );
+  }
+
+  if (sl.isRegistered<SupabaseDbAdapter>()) {
+    sl
+      ..registerLazySingleton<GroupsRepository>(
+        () => GroupsRepositoryImpl(
+          GroupsRemoteDataSource(sl<SupabaseDbAdapter>()),
+        ),
+      )
+      ..registerLazySingleton<NotificationsRepository>(
+        () => NotificationsRepositoryImpl(
+          NotificationsRemoteDataSource(sl<SupabaseDbAdapter>()),
+        ),
+      );
+  }
+
+  if (sl.isRegistered<NotificationsRepository>()) {
+    sl.registerFactory<NotificationsBloc>(
+      () => NotificationsBloc(repository: sl<NotificationsRepository>()),
     );
   }
 

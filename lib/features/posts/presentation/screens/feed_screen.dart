@@ -339,6 +339,14 @@ class _FeedScreenState extends State<FeedScreen> {
                             ),
                           ),
                           _CircleIconButton(
+                            icon: Icons.notifications_none_rounded,
+                            iconColor: AppColors.primary,
+                            tooltip: 'Activity',
+                            onPressed: () =>
+                                context.push(AppRoutes.notificationsPath),
+                          ),
+                          const SizedBox(width: 8),
+                          _CircleIconButton(
                             icon: Icons.search_rounded,
                             iconColor: AppColors.primary,
                             tooltip: 'Search friends',

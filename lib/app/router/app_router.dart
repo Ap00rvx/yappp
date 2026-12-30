@@ -6,8 +6,12 @@ import '../../core/networking/request_manager/request_result.dart';
 import '../../features/auth/presentation/bloc/auth_bloc.dart';
 import '../../features/auth/presentation/bloc/auth_state.dart';
 import '../../features/auth/presentation/screens/auth_screen.dart';
+import '../../features/groups/presentation/screens/circle_info_screen.dart';
+import '../../features/groups/presentation/screens/create_circle_screen.dart';
 import '../../features/messaging/presentation/bloc/messaging_bloc.dart';
 import '../../features/messaging/presentation/screens/chat_screen.dart';
+import '../../features/notifications/presentation/bloc/notifications_bloc.dart';
+import '../../features/notifications/presentation/screens/notifications_screen.dart';
 import '../../features/onboarding/presentation/screens/onboarding_screen.dart';
 import '../../features/posts/domain/entities/post.dart';
 import '../../features/posts/domain/repositories/posts_repository.dart';
@@ -61,6 +65,30 @@ GoRouter createAppRouter({
         path: AppRoutes.settingsPath,
         name: AppRoutes.settingsName,
         builder: (context, state) => const SettingsScreen(),
+      ),
+      GoRoute(
+        path: AppRoutes.notificationsPath,
+        name: AppRoutes.notificationsName,
+        builder: (context, state) => BlocProvider<NotificationsBloc>(
+          create: (_) => sl<NotificationsBloc>(),
+          child: const NotificationsScreen(),
+        ),
+      ),
+      GoRoute(
+        path: AppRoutes.createCirclePath,
+        name: AppRoutes.createCircleName,
+        builder: (context, state) => const CreateCircleScreen(),
+      ),
+      GoRoute(
+        path: AppRoutes.circleInfoPath,
+        name: AppRoutes.circleInfoName,
+        builder: (context, state) {
+          final id = state.pathParameters['circleId'] ?? '';
+          final title = state.extra is String
+              ? state.extra! as String
+              : 'Circle';
+          return CircleInfoScreen(circleId: id, title: title);
+        },
       ),
       GoRoute(
         path: AppRoutes.postDetailPath,

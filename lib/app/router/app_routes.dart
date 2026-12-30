@@ -20,7 +20,18 @@ final class AppRoutes {
   static const String postDetailPath = '/posts/:postId';
   static const String postDetailName = 'postDetail';
 
+  static const String notificationsPath = '/notifications';
+  static const String notificationsName = 'notifications';
+
+  static const String createCirclePath = '/circles/new';
+  static const String createCircleName = 'createCircle';
+
+  static const String circleInfoPath = '/circles/:circleId/info';
+  static const String circleInfoName = 'circleInfo';
+
   static String postDetailLocation(String postId) => '/posts/$postId';
+  static String circleInfoLocation(String circleId) =>
+      '/circles/$circleId/info';
 
   static String conversationLocation(String conversationId) =>
       '/conversations/$conversationId';
