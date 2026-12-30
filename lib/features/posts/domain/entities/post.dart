@@ -7,6 +7,7 @@ final class Post extends Equatable {
     required this.authorId,
     required this.authorHandle,
     required this.authorName,
+    this.authorAvatarUrl,
     required this.title,
     required this.body,
     required this.createdAt,
@@ -23,6 +24,7 @@ final class Post extends Equatable {
   final String authorId;
   final String authorHandle;
   final String authorName;
+  final String? authorAvatarUrl;
   final String title;
   final String body;
   final String tone;
@@ -80,6 +82,7 @@ final class Post extends Equatable {
     authorId,
     authorHandle,
     authorName,
+    authorAvatarUrl,
     title,
     body,
     tone,

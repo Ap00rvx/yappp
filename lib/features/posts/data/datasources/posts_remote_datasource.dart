@@ -22,7 +22,7 @@ final class PostsRemoteDataSource {
       operation: (client) async {
         final rows = await client
             .from(SupabaseTables.posts)
-            .select('*, profiles(display_name, username)')
+            .select('*, profiles(display_name, username, avatar_url)')
             .isFilter('deleted_at', null)
             .order('created_at', ascending: false)
             .limit(40);
@@ -66,7 +66,7 @@ final class PostsRemoteDataSource {
               'duration_seconds': durationSeconds,
               'card_color_index': cardColorIndex,
             })
-            .select('*, profiles(display_name, username)')
+            .select('*, profiles(display_name, username, avatar_url)')
             .single();
         return PostDto.fromJson(row);
       },

@@ -82,7 +82,15 @@ class PostDetailScreen extends StatelessWidget {
                     children: [
                       Row(
                         children: [
-                          AppAvatar(initials: post.initials, size: 46),
+                          AppAvatar(
+                            initials: post.initials,
+                            imageProvider:
+                                post.authorAvatarUrl != null &&
+                                    post.authorAvatarUrl!.isNotEmpty
+                                ? NetworkImage(post.authorAvatarUrl!)
+                                : null,
+                            size: 46,
+                          ),
                           const SizedBox(width: AppSpacing.sm),
                           Expanded(
                             child: Column(

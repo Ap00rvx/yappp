@@ -7,6 +7,7 @@ final class PostDto {
     final profile = json['profiles'] as Map<String, Object?>?;
     final displayName = (profile?['display_name'] as String?)?.trim();
     final username = (profile?['username'] as String?)?.trim();
+    final avatarUrl = (profile?['avatar_url'] as String?)?.trim();
     final resolvedName = (displayName != null && displayName.isNotEmpty)
         ? displayName
         : (username != null && username.isNotEmpty ? username : 'Friend');
@@ -20,6 +21,9 @@ final class PostDto {
       authorId: json['author_id']! as String,
       authorHandle: resolvedHandle,
       authorName: resolvedName,
+      authorAvatarUrl: (avatarUrl != null && avatarUrl.isNotEmpty)
+          ? avatarUrl
+          : null,
       title: (json['title'] as String?) ?? '',
       body: (json['body'] as String?) ?? '',
       tone: (json['tone'] as String?) ?? 'Formal',

@@ -350,6 +350,11 @@ class _FeedScreenState extends State<FeedScreen> {
                                         .first,
                                     child: AppAvatar(
                                       initials: friend.initials,
+                                      imageProvider:
+                                          friend.avatarUrl != null &&
+                                              friend.avatarUrl!.isNotEmpty
+                                          ? NetworkImage(friend.avatarUrl!)
+                                          : null,
                                       size: 58,
                                       isOnline: friend.isOnline,
                                     ),
@@ -604,118 +609,40 @@ class _FeedScreenState extends State<FeedScreen> {
                     ),
                     const SizedBox(height: AppSpacing.lg),
 
-                    // Featured voice post
-                    Row(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        const AppAvatar(initials: 'GH', size: 46),
-                        const SizedBox(width: AppSpacing.sm),
-                        Expanded(
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Text(
-                                '@gutsyheart',
-                                style: textTheme.labelLarge?.copyWith(
-                                  color: AppColors.textSecondary,
-                                  fontWeight: FontWeight.w500,
-                                ),
-                              ),
-                              Text(
-                                'Conversations without filters',
-                                style: textTheme.titleMedium?.copyWith(
-                                  fontWeight: FontWeight.w800,
-                                ),
-                              ),
-                              Text(
-                                'Honest discussions without the perfect picture',
-                                style: textTheme.bodyMedium?.copyWith(
-                                  fontSize: 13,
-                                ),
-                              ),
-                            ],
-                          ),
-                        ),
-                      ],
-                    ),
-                    const SizedBox(height: AppSpacing.sm),
-                    Row(
-                      children: [
-                        GestureDetector(
-                          onTap: () => setState(
-                            () => _isPlayingSample = !_isPlayingSample,
-                          ),
-                          child: Container(
-                            width: 52,
-                            height: 52,
-                            decoration: const BoxDecoration(
-                              color: AppColors.charcoal,
-                              shape: BoxShape.circle,
-                            ),
-                            child: Icon(
-                              _isPlayingSample
-                                  ? Icons.pause_rounded
-                                  : Icons.play_arrow_rounded,
-                              color: Colors.white,
-                              size: 28,
-                            ),
-                          ),
-                        ),
-                        const SizedBox(width: AppSpacing.sm),
-                        Expanded(
-                          child: Container(
-                            height: 52,
-                            padding: const EdgeInsets.symmetric(horizontal: 16),
-                            decoration: const BoxDecoration(
-                              color: Colors.white,
-                              borderRadius: AppRadii.borderPill,
-                            ),
-                            child: Row(
-                              children: [
-                                Expanded(
-                                  child: CustomPaint(
-                                    size: const Size(double.infinity, 28),
-                                    painter: _WaveformPainter(
-                                      active: _isPlayingSample,
-                                    ),
-                                  ),
-                                ),
-                                const SizedBox(width: 10),
-                                Text(
-                                  '10:53',
-                                  style: textTheme.labelSmall?.copyWith(
-                                    color: AppColors.textSecondary,
-                                    fontWeight: FontWeight.w600,
-                                  ),
-                                ),
-                              ],
-                            ),
-                          ),
-                        ),
-                      ],
-                    ),
-                    const SizedBox(height: AppSpacing.lg),
-
-                    // 2-column post moments grid (user posts first!)
+                    // Full-width audio posts + Bento grid for moments
                     BlocBuilder<PostsBloc, PostsState>(
                       builder: (context, state) {
-                        final posts = state.posts.isNotEmpty
+                        final allPosts = state.posts.isNotEmpty
                             ? state.posts
                             : _seedMoments;
+                        final audioPosts = allPosts
+                            .where((p) => p.isVoice && p.audioUrl != null)
+                            .toList(growable: false);
+                        final visualPosts = allPosts
+                            .where((p) => !(p.isVoice && p.audioUrl != null))
+                            .toList(growable: false);
 
-                        return GridView.builder(
-                          shrinkWrap: true,
-                          physics: const NeverScrollableScrollPhysics(),
-                          itemCount: posts.length,
-                          gridDelegate:
-                              const SliverGridDelegateWithFixedCrossAxisCount(
-                                crossAxisCount: 2,
-                                crossAxisSpacing: 12,
-                                mainAxisSpacing: 12,
-                                childAspectRatio: 0.98,
+                        return Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            // Show real audio posts as full-width rows, or
+                            // calm featured sample when none exist yet.
+                            if (audioPosts.isNotEmpty)
+                              for (final audio in audioPosts) ...[
+                                _VoicePostRow(post: audio),
+                                const SizedBox(height: AppSpacing.lg),
+                              ]
+                            else ...[
+                              _FeaturedSampleVoiceRow(
+                                isPlaying: _isPlayingSample,
+                                onToggle: () => setState(
+                                  () => _isPlayingSample = !_isPlayingSample,
+                                ),
                               ),
-                          itemBuilder: (context, index) =>
-                              _MomentCard(post: posts[index]),
+                              const SizedBox(height: AppSpacing.lg),
+                            ],
+                            _BentoPostsGrid(posts: visualPosts),
+                          ],
                         );
                       },
                     ),
@@ -785,10 +712,266 @@ class _FriendChip extends StatelessWidget {
   }
 }
 
-class _MomentCard extends StatelessWidget {
-  const _MomentCard({required this.post});
+class _VoicePostRow extends StatelessWidget {
+  const _VoicePostRow({required this.post});
 
   final Post post;
+
+  @override
+  Widget build(BuildContext context) {
+    final textTheme = Theme.of(context).textTheme;
+    return GestureDetector(
+      onTap: () =>
+          context.push(AppRoutes.postDetailLocation(post.id), extra: post),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              AppAvatar(
+                initials: post.initials,
+                imageProvider:
+                    post.authorAvatarUrl != null &&
+                        post.authorAvatarUrl!.isNotEmpty
+                    ? NetworkImage(post.authorAvatarUrl!)
+                    : null,
+                size: 46,
+              ),
+              const SizedBox(width: AppSpacing.sm),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      post.authorHandle,
+                      style: textTheme.labelLarge?.copyWith(
+                        color: AppColors.textSecondary,
+                        fontWeight: FontWeight.w500,
+                      ),
+                    ),
+                    Text(
+                      post.title.isEmpty ? post.authorName : post.title,
+                      style: textTheme.titleMedium?.copyWith(
+                        fontWeight: FontWeight.w800,
+                      ),
+                    ),
+                    if (post.body.isNotEmpty)
+                      Text(
+                        post.body,
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
+                        style: textTheme.bodyMedium?.copyWith(fontSize: 13),
+                      ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: AppSpacing.sm),
+          VoiceNotePlayer(
+            audioUrl: post.audioUrl,
+            durationSeconds: post.durationSeconds ?? 0,
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _FeaturedSampleVoiceRow extends StatelessWidget {
+  const _FeaturedSampleVoiceRow({
+    required this.isPlaying,
+    required this.onToggle,
+  });
+
+  final bool isPlaying;
+  final VoidCallback onToggle;
+
+  @override
+  Widget build(BuildContext context) {
+    final textTheme = Theme.of(context).textTheme;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            const AppAvatar(initials: 'GH', size: 46),
+            const SizedBox(width: AppSpacing.sm),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    '@gutsyheart',
+                    style: textTheme.labelLarge?.copyWith(
+                      color: AppColors.textSecondary,
+                      fontWeight: FontWeight.w500,
+                    ),
+                  ),
+                  Text(
+                    'Conversations without filters',
+                    style: textTheme.titleMedium?.copyWith(
+                      fontWeight: FontWeight.w800,
+                    ),
+                  ),
+                  Text(
+                    'Honest discussions without the perfect picture',
+                    style: textTheme.bodyMedium?.copyWith(fontSize: 13),
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ),
+        const SizedBox(height: AppSpacing.sm),
+        Row(
+          children: [
+            GestureDetector(
+              onTap: onToggle,
+              child: Container(
+                width: 52,
+                height: 52,
+                decoration: const BoxDecoration(
+                  color: AppColors.charcoal,
+                  shape: BoxShape.circle,
+                ),
+                child: Icon(
+                  isPlaying ? Icons.pause_rounded : Icons.play_arrow_rounded,
+                  color: Colors.white,
+                  size: 28,
+                ),
+              ),
+            ),
+            const SizedBox(width: AppSpacing.sm),
+            Expanded(
+              child: Container(
+                height: 52,
+                padding: const EdgeInsets.symmetric(horizontal: 16),
+                decoration: const BoxDecoration(
+                  color: Colors.white,
+                  borderRadius: AppRadii.borderPill,
+                ),
+                child: Row(
+                  children: [
+                    Expanded(
+                      child: CustomPaint(
+                        size: const Size(double.infinity, 28),
+                        painter: _WaveformPainter(active: isPlaying),
+                      ),
+                    ),
+                    const SizedBox(width: 10),
+                    Text(
+                      '10:53',
+                      style: textTheme.labelSmall?.copyWith(
+                        color: AppColors.textSecondary,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ],
+        ),
+      ],
+    );
+  }
+}
+
+/// Asymmetric bento grid alternating (1 tall + 2 stacked) clusters.
+class _BentoPostsGrid extends StatelessWidget {
+  const _BentoPostsGrid({required this.posts});
+
+  final List<Post> posts;
+
+  @override
+  Widget build(BuildContext context) {
+    final rows = <Widget>[];
+    var i = 0;
+    var clusterIndex = 0;
+
+    while (i < posts.length) {
+      final remaining = posts.length - i;
+      if (remaining >= 3) {
+        final tallFirst = clusterIndex.isEven;
+        final tallCard = SizedBox(
+          height: 284,
+          child: _MomentCard(post: posts[i], patternIndex: i),
+        );
+        final stacked = Column(
+          children: [
+            SizedBox(
+              height: 136,
+              child: _MomentCard(post: posts[i + 1], patternIndex: i + 1),
+            ),
+            const SizedBox(height: 12),
+            SizedBox(
+              height: 136,
+              child: _MomentCard(post: posts[i + 2], patternIndex: i + 2),
+            ),
+          ],
+        );
+
+        rows.add(
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Expanded(child: tallFirst ? tallCard : stacked),
+              const SizedBox(width: 12),
+              Expanded(child: tallFirst ? stacked : tallCard),
+            ],
+          ),
+        );
+        i += 3;
+        clusterIndex++;
+      } else if (remaining == 2) {
+        rows.add(
+          Row(
+            children: [
+              Expanded(
+                child: SizedBox(
+                  height: 184,
+                  child: _MomentCard(post: posts[i], patternIndex: i),
+                ),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: SizedBox(
+                  height: 184,
+                  child: _MomentCard(post: posts[i + 1], patternIndex: i + 1),
+                ),
+              ),
+            ],
+          ),
+        );
+        i += 2;
+      } else {
+        rows.add(
+          SizedBox(
+            height: 168,
+            width: double.infinity,
+            child: _MomentCard(post: posts[i], patternIndex: i),
+          ),
+        );
+        i += 1;
+      }
+
+      if (i < posts.length) {
+        rows.add(const SizedBox(height: 12));
+      }
+    }
+
+    return Column(children: rows);
+  }
+}
+
+class _MomentCard extends StatelessWidget {
+  const _MomentCard({required this.post, required this.patternIndex});
+
+  final Post post;
+  final int patternIndex;
 
   @override
   Widget build(BuildContext context) {
@@ -797,6 +980,8 @@ class _MomentCard extends StatelessWidget {
             AppColors.postCardPalette.length];
     final textTheme = Theme.of(context).textTheme;
     final hasImage = post.imageUrl != null && post.imageUrl!.isNotEmpty;
+    final hasAvatar =
+        post.authorAvatarUrl != null && post.authorAvatarUrl!.isNotEmpty;
 
     return GestureDetector(
       onTap: () =>
@@ -812,10 +997,14 @@ class _MomentCard extends StatelessWidget {
                 gradient: LinearGradient(
                   begin: Alignment.topLeft,
                   end: Alignment.bottomRight,
-                  colors: [bg.withValues(alpha: 0.92), bg],
+                  colors: [bg.withValues(alpha: 0.88), bg],
                 ),
               ),
             ),
+            if (!hasImage)
+              CustomPaint(
+                painter: _CardIllustrationPainter(variant: patternIndex % 4),
+              ),
             if (hasImage)
               Hero(
                 tag: 'post-image-${post.id}',
@@ -832,33 +1021,50 @@ class _MomentCard extends StatelessWidget {
                     begin: Alignment.topCenter,
                     end: Alignment.bottomCenter,
                     colors: [
-                      Colors.black.withValues(alpha: 0.45),
-                      Colors.black.withValues(alpha: 0.12),
-                      Colors.black.withValues(alpha: 0.58),
+                      Colors.black.withValues(alpha: 0.5),
+                      Colors.black.withValues(alpha: 0.14),
+                      Colors.black.withValues(alpha: 0.62),
                     ],
                   ),
                 ),
               ),
             Padding(
-              padding: const EdgeInsets.all(14),
+              padding: const EdgeInsets.all(12),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
+                  Row(
+                    children: [
+                      AppAvatar(
+                        initials: post.initials,
+                        imageProvider: hasAvatar
+                            ? NetworkImage(post.authorAvatarUrl!)
+                            : null,
+                        size: 24,
+                      ),
+                      const SizedBox(width: 6),
+                      Expanded(
+                        child: Text(
+                          post.authorHandle,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: textTheme.labelSmall?.copyWith(
+                            color: Colors.white.withValues(alpha: 0.92),
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 8),
                   Text(
                     post.title.isEmpty ? post.authorName : post.title,
                     maxLines: 2,
                     overflow: TextOverflow.ellipsis,
-                    style: textTheme.titleMedium?.copyWith(
+                    style: textTheme.titleSmall?.copyWith(
                       color: Colors.white,
                       fontWeight: FontWeight.w700,
                       height: 1.15,
-                    ),
-                  ),
-                  const SizedBox(height: 4),
-                  Text(
-                    post.formattedDate,
-                    style: textTheme.labelSmall?.copyWith(
-                      color: Colors.white.withValues(alpha: 0.85),
                     ),
                   ),
                   const Spacer(),
@@ -867,8 +1073,8 @@ class _MomentCard extends StatelessWidget {
                     maxLines: 2,
                     overflow: TextOverflow.ellipsis,
                     style: textTheme.bodyMedium?.copyWith(
-                      color: Colors.white.withValues(alpha: 0.95),
-                      fontSize: 12.5,
+                      color: Colors.white.withValues(alpha: 0.94),
+                      fontSize: 11.5,
                       height: 1.25,
                     ),
                   ),
@@ -880,6 +1086,101 @@ class _MomentCard extends StatelessWidget {
       ),
     );
   }
+}
+
+/// Calm, organic Flutter-native vector illustrations so text-only bento cards
+/// have texture and personality rather than flat solid colors.
+class _CardIllustrationPainter extends CustomPainter {
+  const _CardIllustrationPainter({required this.variant});
+
+  final int variant;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final softFill = Paint()..color = Colors.white.withValues(alpha: 0.12);
+    final softStroke = Paint()
+      ..color = Colors.white.withValues(alpha: 0.22)
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 1.6;
+
+    switch (variant) {
+      case 0:
+        final center = Offset(size.width * 0.85, size.height * 0.78);
+        canvas
+          ..drawCircle(center, size.width * 0.52, softFill)
+          ..drawCircle(center, size.width * 0.36, softStroke)
+          ..drawCircle(center, size.width * 0.68, softStroke);
+      case 1:
+        final moonCenter = Offset(size.width * 0.78, size.height * 0.28);
+        canvas
+          ..drawCircle(moonCenter, size.width * 0.19, softFill)
+          ..drawCircle(
+            Offset(size.width * 0.2, size.height * 0.78),
+            size.width * 0.32,
+            softStroke,
+          )
+          ..drawCircle(
+            Offset(size.width * 0.62, size.height * 0.54),
+            3,
+            softFill,
+          )
+          ..drawCircle(
+            Offset(size.width * 0.48, size.height * 0.22),
+            2.5,
+            softFill,
+          );
+      case 2:
+        final hill1 = Path()
+          ..moveTo(0, size.height * 0.72)
+          ..quadraticBezierTo(
+            size.width * 0.42,
+            size.height * 0.48,
+            size.width,
+            size.height * 0.76,
+          )
+          ..lineTo(size.width, size.height)
+          ..lineTo(0, size.height)
+          ..close();
+        final hill2 = Path()
+          ..moveTo(0, size.height * 0.84)
+          ..quadraticBezierTo(
+            size.width * 0.62,
+            size.height * 0.62,
+            size.width,
+            size.height * 0.88,
+          )
+          ..lineTo(size.width, size.height)
+          ..lineTo(0, size.height)
+          ..close();
+        canvas
+          ..drawPath(hill1, softFill)
+          ..drawPath(hill2, softStroke);
+      default:
+        canvas
+          ..drawOval(
+            Rect.fromCenter(
+              center: Offset(size.width * 0.82, size.height * 0.66),
+              width: size.width * 0.68,
+              height: size.height * 0.55,
+            ),
+            softFill,
+          )
+          ..drawArc(
+            Rect.fromCircle(
+              center: Offset(size.width * 0.2, size.height * 0.32),
+              radius: size.width * 0.4,
+            ),
+            0.2,
+            2.2,
+            false,
+            softStroke,
+          );
+    }
+  }
+
+  @override
+  bool shouldRepaint(covariant _CardIllustrationPainter oldDelegate) =>
+      oldDelegate.variant != variant;
 }
 
 class _WaveformPainter extends CustomPainter {
